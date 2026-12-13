@@ -57,16 +57,17 @@ export class Garage {
     this.car.lights.forEach(l => { l.intensity = 0; });
     this.car.setPopups?.(0);
     this.car.root.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.emissiveIntensity > 1) o.material = o.material.clone(), o.material.emissiveIntensity = 0.15, o.material.color.multiplyScalar(0.35); }); // faros apagados
-    this.car.root.position.y = 0.58;
+    this.car.root.position.y = -(this.car.design.groundY ?? -0.58);
+    if (this.car.pending) { const c = this.car; c.pending.then(() => { if (this.car === c) this.setCar(id, opts); }); }
     this.car.wheels.forEach(w => { w.pivot.position.y = -0.25; });
-    this.engine.group.position.y = this.car.design.engineY || 0;
+    this.engine.group.position.set(0, this.car.design.engineY || 0, this.car.design.engineZ || 0);
     this.engine.setTurbo(opts.turbo || 0);
     this.car.root.add(this.engine.group);
     this.cockpit.setDesign(this.car.design, opts.trim || 'negro');
     this.cockpit.group.visible = false;
     this.car.root.add(this.cockpit.group);
     // Lámpara de taller colgada sobre el vano motor.
-    const lamp = new THREE.PointLight(0xfff2e0, 2.2, 2.6, 1.6); lamp.position.set(0, 0.9, 1.4); this.car.root.add(lamp);
+    const lamp = new THREE.PointLight(0xfff2e0, 2.2, 2.6, 1.6); lamp.position.set(0, 0.98 + (this.car.design.engineY ?? -0.08), 1.4 + (this.car.design.engineZ || 0));   // sobre el capó de cada coche this.car.root.add(lamp);
     this.scene.add(this.car.root);
   }
   carOpts(id, over = {}) {
@@ -224,6 +225,7 @@ export class Garage {
     document.getElementById('gMoney').textContent = yen(s.money);
     const list = this.items();
     document.getElementById('gList').innerHTML = list.map((it, i) => `<div class="gItem${i === this.sel ? ' sel' : ''}" data-i="${i}"><b>${esc(it.name)}</b><span>${esc(it.tag)}</span><p>${esc(it.info)}</p></div>`).join('');
+    document.querySelector('#gList .gItem.sel')?.scrollIntoView({ block: 'nearest' });   // la lista de coches es larga
     document.querySelectorAll('.gItem').forEach(el => { el.onclick = () => { this.sel = +el.dataset.i; this.msg = ''; this.preview(); }; });
     const rims = TABS[this.tab].id === 'rims';
     document.getElementById('gColors').innerHTML = rims ? '<div class="gLabel">Color (gratis):</div>' + RIM_COLORS.map((c, i) => `<button class="gSw${(s.rimColor ?? -1) === c.hex ? ' on' : ''}" data-c="${i}" title="${c.name}" style="background:#${c.hex.toString(16).padStart(6, '0')}"></button>`).join('') : '';

@@ -69,4 +69,9 @@ y en la ayuda), en `public/models/kaze-base.glb` (LFS). Cargador `src/game/cars/
 batalla y ruedas cuadren con la física, pintura propia sobre su textura (zona roja = chapa), cristal sin transmission
 (rendimiento), piezas unidas por material, capó articulado, cabina oculta en 1ª persona. Cambios para derivar coches:
 `mods` (nose/tail: acortar o alargar voladizos, roof: bajar techo, spoiler: wing|duck); estudio con `&mods=...&rim=...`.
-Si el GLB no carga se usa el Kaze de superficie (coupe.js). Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".
+Si el GLB no carga se usa el Kaze de superficie (coupe.js). 12 coches (`CAR_IDS` en parts.js, diseños en designs.js): Kaze y Tora (base MMC, Tora con morro corto y alerón),
+y 10 sobre modelos "kit" de Daniel Zhabotinsky (CC BY): Hoshi, Tsubame, Mori, Kuma 4x4, Oni (pick-up), Uma, Ryusei,
+Hinotori, Raijin (americanos), Hako (furgoneta). `buildKitBody` (glbCar.js) gira el modelo (+X→+Z), usa sus ruedas,
+capó, luces y sitios de matrícula, y mide cabina/volante/suelo (`kitMeta`). Física por coche: `wheelZ`, `wheelX`,
+`wheelRadius`, `half` en parts.js (medidas del modelo). Los modelos se cargan al usarlos (`loadCarModel`; el garaje espera).
+Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".

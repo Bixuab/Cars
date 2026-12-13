@@ -2,7 +2,7 @@
 // ?car=kaze&view=side|front|rear|top|q1|q2|q3|engine&bg=day|night&hood=1
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildCar, initCarEnv, setCarEnv, loadCarModels } from '../src/game/carModel.js';
+import { buildCar, initCarEnv, setCarEnv, loadCarModels, modelKeyOf } from '../src/game/carModel.js';
 import { buildEngine } from '../src/game/engineModel.js';
 
 const q = new URLSearchParams(location.search);
@@ -34,21 +34,22 @@ if (day) {
 }
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: day ? 0x8a8c90 : 0x15141a, roughness: 0.9 }));
 ground.position.y = -0.58; ground.receiveShadow = true; scene.add(ground);
-await loadCarModels();
+await loadCarModels([modelKeyOf(q.get('car') || 'kaze')]);
 // &mods=nose:0.12,tail:0.08,roof:0.04,spoiler:wing  &rim=mesh&rimColor=222222 (pruebas de cambios sobre el modelo base)
 const mods = q.get('mods') ? Object.fromEntries(q.get('mods').split(',').map(t => { const [k, v] = t.split(':'); return [k, isNaN(+v) ? v : +v]; })) : undefined;
 const car = buildCar(q.get('car') || 'kaze', { ...(q.get('color') ? { color: parseInt(q.get('color'), 16) } : {}), mods,
   ...(q.get('rim') ? { rim: q.get('rim') } : {}), ...(q.get('rimColor') ? { rimColor: parseInt(q.get('rimColor'), 16) } : {}) });
 car.lights.forEach(l => { l.visible = !day; });
 car.setPopups?.(q.get('pop') ? 1 : 0);
+car.root.position.y = -0.58 - (car.design.groundY ?? -0.58);   // coches con ruedas más grandes van más altos
 scene.add(car.root); window.__car = car;
 car.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-if (q.get('hood')) { car.setHood(1); const e = buildEngine(); e.group.position.y = car.design.engineY || 0; car.root.add(e.group); e.setTurbo?.(0); }
+if (q.get('hood')) { car.setHood(1); const e = buildEngine(); e.group.position.set(0, car.design.engineY || 0, car.design.engineZ || 0); car.root.add(e.group); e.setTurbo?.(0); }
 const view = q.get('view') || 'q1', W = innerWidth, H = innerHeight, A = W / H;
 let cam;
 const ortho = (s, pos, look) => { cam = new THREE.OrthographicCamera(-s * A, s * A, s, -s, 0.1, 50); cam.position.set(...pos); cam.lookAt(...look); };
 const persp = (fov, pos, look) => { cam = new THREE.PerspectiveCamera(fov, A, 0.05, 100); cam.position.set(...pos); cam.lookAt(...look); };
-const cz = (car.design.length[0] + car.design.length[1]) / 2;
+const cz = car.design.length ? (car.design.length[0] + car.design.length[1]) / 2 : 0;
 if (view === 'side') ortho(1.45, [-10, 0.1, cz], [0, 0.1, cz]);          // lado derecho del conductor (-X)
 else if (view === 'sideL') ortho(1.45, [10, 0.1, cz], [0, 0.1, cz]);
 else if (view === 'front') ortho(1.1, [0, 0.1, 10], [0, 0.1, 0]);

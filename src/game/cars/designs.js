@@ -11,7 +11,7 @@ export const DESIGNS = {
     // Modelo 3D de base (MMC Works, CC-BY): escala para que la batalla y las ruedas cuadren con la física.
     glb: { key: 'coupe', s: 0.878, z: 0.286, plates: { front: [0, 0.33, 2.09], rear: [0, 0.62, -2.6] }, exhaust: [0.609, 0.288, -2.44] },
     width: 1.9, length: [2.3, -2.24],
-    wheels: { z: [1.3, -1.28], x: 0.79, radius: 0.335, rimK: 0.71, halfW: 0.125, rim: 'five', rimColor: 0xc9ccd4, caliper: 0xd02a2a },
+    wheels: { z: [1.3, -1.28], x: 0.76, radius: 0.335, rimK: 0.71, halfW: 0.125, rim: 'five', rimColor: 0xc9ccd4, caliper: 0xd02a2a },
     archR: 0.37, sill: -0.44,
     // Línea superior de la carrocería (sin cabina), de delante hacia atrás.
     hood: [[2.1, 0.07], [1.72, 0.165], [1.32, 0.235], [0.95, 0.275]],
@@ -70,4 +70,28 @@ export const DESIGNS = {
   },
 };
 
-export const CAR_ORDER = ['kaze', 'tora', 'hoshi'];
+// Tora GT4: sobre la misma base que el Kaze, con morro más corto y alerón de ala.
+DESIGNS.tora = { ...DESIGNS.tora, glb: { ...DESIGNS.kaze.glb, mods: { nose: 0.1, spoiler: 'wing' } },
+  wheels: { ...DESIGNS.kaze.wheels, rim: 'mesh', rimColor: 0x2a2c30, caliper: 0xf0c020 },
+  cabin: DESIGNS.kaze.cabin, belt: DESIGNS.kaze.belt, eyeY: DESIGNS.kaze.eyeY, engineY: DESIGNS.kaze.engineY };
+
+// Coches sobre modelos "kit" de Daniel Zhabotinsky (CC BY 4.0). Cabina, ojos, suelo y ruedas se miden del modelo
+// al construirlo (carModel.js). Ruedas propias del modelo con las llantas de serie.
+const kit = (id, name, tagline, file, color, extra = {}) => ({ id, name, tagline, kit: file, color,
+  wheels: { rim: 'five', rimColor: 0xc9ccd4, caliper: 0x3a3a40, rimK: 0.66, halfW: 0.12 }, headlights: 'fixed', ...extra });
+Object.assign(DESIGNS, {
+  hoshi: kit('hoshi', 'Hoshi SR', 'Compacto ágil de tracción delantera', 'ace', 0xf2c200, { wheels: { rim: 'fan', rimColor: 0xe8e8ee, caliper: 0x3a3a40, rimK: 0.66, halfW: 0.11 } }),
+  tsubame: kit('tsubame', 'Tsubame 86', 'Berlina japonesa de propulsión trasera', 'kiri86', 0xb01818),
+  mori: kit('mori', 'Mori SUV', 'Todocamino urbano', 'urban', 0xe07018),
+  kuma: kit('kuma', 'Kuma 4x4', 'Todoterreno clásico', 'bokaroo', 0x2a8aa8),
+  oni: kit('oni', 'Oni Lifted', 'Pick-up elevada', 'lifted', 0x1a2240),
+  uma: kit('uma', 'Uma 67', 'Pony car americano', 'palomino', 0xc0201a),
+  ryusei: kit('ryusei', 'Ryusei 57', 'Descapotable clásico americano', 'duntov', 0xb8141c),
+  hinotori: kit('hinotori', 'Hinotori 455', 'Americano de los 70', 'phoenix', 0x101014),
+  raijin: kit('raijin', 'Raijin 69', 'Muscle car americano', 'duke', 0x18181a),
+  hako: kit('hako', 'Hako Van', 'Furgoneta de reparto', 'shvan', 0x202024),
+});
+
+export const CAR_ORDER = ['kaze', 'tora', 'hoshi', 'tsubame', 'mori', 'kuma', 'oni', 'uma', 'ryusei', 'hinotori', 'raijin', 'hako'];
+// Archivo de modelo 3D que necesita cada coche (para cargarlo antes de construirlo).
+export const modelKeyOf = id => { const d = DESIGNS[id] || DESIGNS.kaze; return d.kit || d.glb?.key || null; };

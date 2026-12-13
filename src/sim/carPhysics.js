@@ -39,7 +39,9 @@ export class CarPhysics {
     if (this.vc) world.removeVehicleController(this.vc);
     if (this.body) world.removeRigidBody(this.body);
     this.engine.spec = { idle: 900, redline: 7200, peakTorque: 230, peakRpm: 5000, ...spec.engine };
-    const d = this.dims = { ...CAR_DIMS, wheelRadius: spec.wheelRadius, wheels: CAR_DIMS.wheels.map(w => ({ ...w, x: Math.sign(w.x) * spec.wheelX })) };
+    const wz = spec.wheelZ || [1.3, -1.28];   // batalla de cada coche (delante, detrás)
+    const d = this.dims = { ...CAR_DIMS, half: { ...CAR_DIMS.half, ...spec.half }, wheelRadius: spec.wheelRadius,
+      wheels: CAR_DIMS.wheels.map(w => ({ ...w, x: Math.sign(w.x) * spec.wheelX, z: w.front ? wz[0] : wz[1] })) };
     const MASS = spec.mass;
     const p = keep?.p || this.spawn, yaw = this.spawnYaw;
     this.body = world.createRigidBody(

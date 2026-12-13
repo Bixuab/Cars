@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CarPhysics } from './sim/carPhysics.js';
 import { Input } from './game/input.js';
-import { buildCar, initCarEnv, loadCarModels } from './game/carModel.js';
+import { buildCar, initCarEnv, loadCarModels, modelKeyOf } from './game/carModel.js';
 import { buildCockpit, EYE } from './game/cockpit.js';
 import { Gauges } from './game/hud.js';
 import { buildCity, REFLECT_LAYER } from './game/city.js';
@@ -31,7 +31,8 @@ const PIXEL = 1.5;
 const DT = 1 / 60;
 
 async function boot() {
-  await Promise.all([RAPIER.init(), loadCarModels()]);
+  // Modelos 3D: el del coche guardado y el del rival; los demás se cargan al verlos en el garaje.
+  await Promise.all([RAPIER.init(), loadCarModels([...new Set(['coupe', modelKeyOf(normalizeSave(loadGame()).car)])])]);
   const canvas = document.getElementById('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(1);
@@ -66,6 +67,8 @@ async function boot() {
   const swapCar = (id, opts) => {
     scene.remove(model.root); model.root.remove(cockpit.group);
     model = buildCar(id, opts); scene.add(model.root); model.root.add(cockpit.group); cockpit.setDesign(model.design, opts?.trim);
+    const m = model;
+    m.pending?.then(() => { if (model === m) swapCar(id, opts); });   // modelo aún descargándose
   };
 
   const driver = new Driver(cockpit);
@@ -74,7 +77,7 @@ async function boot() {
 
   const input = new Input();
   const hud = document.getElementById('hud');
-  hud.innerHTML = `<div id="speed"></div><div id="help">W/S o flechas: gas/freno · A/D: girar · Espacio: freno de mano · C: cámara · R: recolocar · M: auto/manual · E/Q: subir/bajar marcha · F: FPS · Enter: aceptar · G/H/L: radio · I: ayuda · Mando compatible<br>Modelo Kaze: "Generic Sport Coupé" de MMC Works (CC BY 4.0)</div>`;
+  hud.innerHTML = `<div id="speed"></div><div id="help">W/S o flechas: gas/freno · A/D: girar · Espacio: freno de mano · C: cámara · R: recolocar · M: auto/manual · E/Q: subir/bajar marcha · F: FPS · Enter: aceptar · G/H/L: radio · I: ayuda · Mando compatible<br>Modelos 3D: MMC Works y Daniel Zhabotinsky (CC BY 4.0), ver CREDITOS.md</div>`;
   const gauges = new Gauges(hud);
   const helpEl = document.getElementById('help');
   setTimeout(() => helpEl.classList.add('off'), 12000); // la ayuda se oculta sola; I la muestra
@@ -301,7 +304,7 @@ async function boot() {
       head.prevV = (head.prevV || new THREE.Vector3()).copy(lv);
       if (fov !== 62) { fov = 62; camera.fov = fov; camera.updateProjectionMatrix(); }
       head.off.set(-head.ax * 0.004, 0, -head.az * 0.003);
-      camera.position.copy(EYE).setY(model.design.eyeY ?? EYE.y).add(head.off).applyMatrix4(model.root.matrixWorld);
+      camera.position.set(EYE.x, (model.design.eyeY ?? EYE.y) + (model.design.cockpitY || 0), EYE.z + (model.design.cockpitZ || 0)).add(head.off).applyMatrix4(model.root.matrixWorld);
       head.eul.set(Math.max(-0.03, Math.min(0.03, head.az * 0.0025)), head.ax * 0.003, -head.ax * 0.0035);
       camera.quaternion.copy(model.root.quaternion).multiply(head.ofs).multiply(head.q.setFromEuler(head.eul));
     } else {

@@ -2,7 +2,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CarPhysics } from '../src/sim/carPhysics.js';
 import { measure } from '../src/sim/perf.js';
-import { CARS } from '../src/sim/parts.js';
+import { CARS, CAR_IDS } from '../src/sim/parts.js';
 import { normalizeSave, buyOrSelectCar, buyOrEquipTurbo, buyOrEquipExhaust, buyOrEquipRim, buyOrEquipTrim, setRimColor } from '../src/sim/shop.js';
 await RAPIER.init();
 const ok = [];
@@ -22,11 +22,11 @@ function drive(id) {
   const x = car.body.translation().x; world.free();
   return { kmh, minUp, x };
 }
-for (const id of ['kaze', 'tora', 'hoshi']) {
-  const r = drive(id);
-  ok.push([`${CARS[id].name} (${CARS[id].drive}): acelera a ${r.kmh.toFixed(0)} km/h en 6 s, gira y no vuelca (upY ${r.minUp.toFixed(2)})`, r.kmh > 70 && r.minUp > 0.7 && r.x < -3]);
+for (const id of CAR_IDS) {
+  const r = drive(id), slow = CARS[id].mass > 1900 || CARS[id].engine.redline < 5300;   // furgoneta y 4x4: más lentos
+  ok.push([`${CARS[id].name} (${CARS[id].drive}): acelera a ${r.kmh.toFixed(0)} km/h en 6 s, gira y no vuelca (upY ${r.minUp.toFixed(2)})`, r.kmh > (slow ? 50 : 70) && r.minUp > 0.7 && r.x < -3]);
 }
-const p = Object.fromEntries(['kaze', 'tora', 'hoshi'].map(id => [id, measure(RAPIER, 0, id)]));
+const p = Object.fromEntries(CAR_IDS.map(id => [id, measure(RAPIER, 0, id)]));
 console.log('de serie:', JSON.stringify(p));
 ok.push(['el Tora (más potente) acelera más que el Kaze', p.tora.t100 < p.kaze.t100 && p.tora.hp > p.kaze.hp]);
 ok.push(['el Hoshi es el más ligero y el de menos potencia', CARS.hoshi.mass < CARS.kaze.mass && p.hoshi.hp < p.kaze.hp]);

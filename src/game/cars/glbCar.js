@@ -6,19 +6,22 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const BASES = {};   // url -> escena cargada
+const BASES = {};   // clave -> escena cargada
+const LOADING = {};
 const FILES = { coupe: 'models/kaze-base.glb' };
+// Modelos "kit" (Daniel Zhabotinsky, CC BY 4.0): todos con la misma estructura de piezas.
+for (const k of ['bokaroo', 'lifted', 'urban', 'duke', 'phoenix', 'palomino', 'duntov', 'kiri86', 'ace', 'shvan']) FILES[k] = `models/${k}.glb`;
 
-// Se llama una vez al arrancar (antes de construir coches): buildCar es síncrono.
-export async function loadCarModels() {
-  const loader = new GLTFLoader();
-  const base = (import.meta.env && import.meta.env.BASE_URL) || '/';
-  await Promise.all(Object.entries(FILES).map(async ([k, f]) => {
-    if (BASES[k]) return;
-    const g = await loader.loadAsync(base + f);
-    BASES[k] = g.scene;
-  }));
+// buildCar es síncrono: hay que cargar antes el modelo (al arrancar el del coche activo; el resto en segundo plano).
+export function loadCarModel(key) {
+  if (BASES[key]) return Promise.resolve();
+  if (!LOADING[key]) {
+    const base = (import.meta.env && import.meta.env.BASE_URL) || '/';
+    LOADING[key] = new GLTFLoader().loadAsync(base + FILES[key]).then(g => { BASES[key] = g.scene; });
+  }
+  return LOADING[key];
 }
+export const loadCarModels = (keys = ['coupe']) => Promise.all(keys.map(loadCarModel));
 export const hasCarModel = k => !!BASES[k];
 
 // Pintura: la textura del modelo marca en rojo la chapa, en gris oscuro los plásticos y en gris claro el cromo.
@@ -54,6 +57,113 @@ function paintMaps(srcImg, color) {
   const out = { map, mr: tex(c2), cc: tex(c3) };
   paintCache.set(key, out);
   return out;
+}
+
+// Materiales comunes de cristal y luces.
+function commonMats(env) {
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x1a2028, roughness: 0, metalness: 0, transparent: true, opacity: 0.38, envMap: env, envMapIntensity: 1.8, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
+  const tinted = glass.clone(); tinted.color.set(0x06080a); tinted.opacity = 0.72;
+  const lens = glass.clone(); lens.color.set(0xffffff); lens.opacity = 0.12;
+  const head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
+  const tail = new THREE.MeshPhysicalMaterial({ color: 0x5a0000, emissive: 0xff1010, emissiveIntensity: 1.2, roughness: 0.15, clearcoat: 1, envMap: env });
+  return { glass, tinted, lens, head, tail };
+}
+
+// ---------- Coches "kit" (misma estructura de piezas: Body, Hood, Windshield, WheelStock_FL...) ----------
+// El modelo mira a +X con el suelo en y=0: se gira para mirar a +Z y se coloca con el centro de rueda en y=-0.25
+// y el centro de la batalla en z=0 (igual que la física, carPhysics.js).
+const partName = o => (o.parent?.parent?.name || o.parent?.name || o.name).replace(/^[A-Za-z]+\d*_/, '');
+const META = {};
+export function kitMeta(key) {
+  if (META[key]) return META[key];
+  const src = BASES[key]; src.updateMatrixWorld(true);
+  const bb = {}, add = (n, o) => { const b = new THREE.Box3().setFromObject(o); bb[n] = bb[n] ? bb[n].union(b) : b; };
+  src.traverse(o => { if (o.isMesh) add(partName(o), o); });
+  const find = re => Object.keys(bb).filter(n => re.test(n)).map(n => bb[n]);
+  const wheels = {};
+  const c = b => b.getCenter(new THREE.Vector3());
+  // Ruedas por su posición (algún modelo trae los nombres mal): delante x>0, izquierda z<0.
+  for (const [n, b] of Object.entries(bb)) if (/^Whe*l/i.test(n)) { const p = c(b); wheels[(p.x > 0 ? 'F' : 'R') + (p.z < 0 ? 'L' : 'R')] = b; }
+  const fl = c(wheels.FL), rl = c(wheels.RL);
+  const r = (wheels.FL.max.y - wheels.FL.min.y) / 2, zoff = -(fl.x + rl.x) / 2;
+  // Del espacio del modelo al del coche: (x, y, z) -> (-z, y - yc - 0.25, x + zoff)
+  const yoff = -0.25 - fl.y;
+  const toCar = v => new THREE.Vector3(-v.z, v.y + yoff, v.x + zoff);
+  const carBox = b => new THREE.Box3().setFromPoints([toCar(b.min), toCar(b.max)]);
+  const union = list => list.reduce((a, b) => a.union(carBox(b)), new THREE.Box3());
+  const meta = META[key] = {
+    r, zoff, yoff, ground: yoff, track: Math.abs(fl.z), wheelZ: [fl.x + zoff, rl.x + zoff],
+    all: carBox(new THREE.Box3().setFromObject(src)),
+    ws: union(find(/^Windshield/i)), steer: union(find(/^Steering/i)), side: union(find(/^Glass_(Driver|Passenger)/i)),
+    head: union(find(/^Headlights?$|^Headlights?_?Glass/i)), tail: union(find(/^Brakelights?/i)), hood: union(find(/^Hood$/i)),
+    plates: find(/^Numberplates?_?front/i).map(b => c(carBox(b))).concat(find(/^Numberplates?_?rear/i).map(b => c(carBox(b)))),
+    plateFront: find(/^Numberplates?_?front/i).map(b => carBox(b))[0] || null, plateRear: find(/^Numberplates?_?rear/i).map(b => carBox(b))[0] || null,
+  };
+  return meta;
+}
+
+export function buildKitBody(key, color, env) {
+  const meta = kitMeta(key);
+  const model = BASES[key].clone(true);
+  const holder = new THREE.Group(); holder.rotation.y = -Math.PI / 2; holder.position.set(0, meta.yoff, 0);
+  const shift = new THREE.Group(); shift.position.z = meta.zoff; shift.add(holder);   // tras girar: x del modelo -> z
+  holder.add(model);
+  // (girar -90° en Y lleva +X a +Z y -Z a +X; el desplazamiento en z se aplica después del giro)
+  holder.position.set(0, meta.yoff, 0);
+  const exterior = new THREE.Group(), cabin = new THREE.Group(), hood = new THREE.Group();
+  exterior.add(shift, cabin);
+  exterior.updateMatrixWorld(true);
+  const M = commonMats(env);
+  let paint = null, tail = null, headTex = null;
+  const wheelMeshes = {}, meshes = [];
+  model.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const keepFP = /^(Hood|Bumper_?Front|Headlight|Whe)/i;
+  for (const o of meshes) {
+    const part = partName(o), mn = o.material.name || '';
+    if (/^Whe*l/i.test(part)) { wheelMeshes[o.uuid] = o; continue; }
+    if (/^Numberplate|Badges/i.test(part)) { o.visible = false; continue; }
+    if (/bodymat/i.test(mn)) {
+      if (!paint) {
+        const src = o.material;
+        paint = new THREE.MeshPhysicalMaterial({ color: color ?? src.color.getHex(), map: src.map, normalMap: src.normalMap, aoMap: src.aoMap,
+          metalness: 0.35, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 0.9 });
+      }
+      o.material = paint;
+    } else if (/Transperent|Transparent/i.test(mn)) o.material = /Headlight/i.test(part) ? M.lens : M.glass;
+    else if (/^Brakelights?/i.test(part)) {
+      if (!tail) { tail = o.material.clone(); tail.emissive = new THREE.Color(0xff2020); tail.emissiveMap = o.material.map; tail.emissiveIntensity = 1.2; tail.envMap = env; }
+      o.material = tail;
+    } else if (/^Headlights?$/i.test(part)) {
+      if (!headTex) { headTex = o.material.clone(); headTex.emissive = new THREE.Color(0xfff4d6); headTex.emissiveMap = o.material.map; headTex.emissiveIntensity = 1.6; }
+      o.material = headTex;
+    } else { o.material = o.material.clone(); o.material.envMap = env; o.material.envMapIntensity = 0.5; }
+    if (/^Hood/i.test(part)) hood.userData.parts = (hood.userData.parts || []).concat(o);
+    else if (/Interior|Steering|doorcard/i.test(part) || !keepFP.test(part)) cabin.attach(o);
+  }
+  // Capó: gira sobre su borde trasero.
+  if (hood.userData.parts) {
+    const hb = meta.hood;
+    hood.position.set(0, hb.max.y - 0.01, hb.min.z + 0.02);
+    exterior.add(hood); exterior.updateMatrixWorld(true);
+    for (const o of hood.userData.parts) hood.attach(o);
+  }
+  // Ruedas propias: geometría centrada en el eje de cada rueda (en coordenadas del coche).
+  const inv = new THREE.Matrix4().copy(exterior.matrixWorld).invert();
+  const wheels = {};
+  for (const o of Object.values(wheelMeshes)) {
+    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    g.computeBoundingBox(); const ctr = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-ctr.x, -ctr.y, -ctr.z);
+    const k = (ctr.z > 0 ? 'F' : 'R') + (ctr.x > 0 ? 'L' : 'R');
+    const mat = o.material.clone(); mat.envMap = env; mat.envMapIntensity = 0.6;
+    wheels[k] = { mesh: new THREE.Mesh(g, mat), center: ctr };
+    o.visible = false;
+  }
+  const box = meta.all.clone();
+  exterior.updateMatrixWorld(true);
+  const flat = new THREE.Group(); exterior.add(flat);
+  mergeInto(shift, flat); mergeInto(cabin, cabin); mergeInto(hood, hood);
+  exterior.remove(shift);
+  return { exterior, cabin, hood, wheels, meta, box, mats: { paint, glass: M.glass, head: M.head, tail }, headMat: headTex || M.head, tailMat: tail || M.tail };
 }
 
 // Construye la carrocería. place = { s: escala, y: suelo, z: desplazamiento }.

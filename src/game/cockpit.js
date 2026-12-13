@@ -132,6 +132,7 @@ export function buildCockpit(design = null, trimId = 'negro') {
     trimId = trimKey;
     const trim = TRIMS[trimKey] || TRIMS.negro;
     shell.clear();
+    g.position.set(0, d?.cockpitY || 0, d?.cockpitZ || 0);   // coches con el volante en otro sitio (furgoneta...)
     const C = d?.cabin || { wsBase: [0.95, 0.3], wsTop: [0.1, 0.76], roofEnd: [-0.7, 0.76], baseW: 1.5, tumble: 0.24 };
     const belt = d?.belt?.[0]?.[1] ?? 0.31;
     const gHalf = y => C.baseW / 2 * (1 - C.tumble * Math.max(0, (y - C.wsBase[1]) / (C.wsTop[1] - C.wsBase[1])));

@@ -5,8 +5,9 @@ import { DESIGNS } from './cars/designs.js';
 import { buildBody, widthScale, paintMaterial } from './cars/body.js';
 import { buildWheel } from './cars/wheels.js';
 import { buildCoupeBody } from './cars/coupe.js';
-import { buildGlbBody, hasCarModel } from './cars/glbCar.js';
-export { loadCarModels } from './cars/glbCar.js';
+import { buildGlbBody, buildKitBody, hasCarModel, loadCarModel } from './cars/glbCar.js';
+export { loadCarModels, loadCarModel } from './cars/glbCar.js';
+export { modelKeyOf } from './cars/designs.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // ---------- Mapa de reflejos (neones de noche) para pintura, cristal y metal ----------
@@ -44,7 +45,8 @@ function plateTexture(text) {
 export function buildCar(designId = 'kaze', opts = {}) {
   if (typeof designId === 'number') { opts = { color: designId }; designId = 'kaze'; }
   const d = DESIGNS[designId] || DESIGNS.kaze;
-  if (d.glb && hasCarModel(d.glb.key)) return buildGlbCar(d, opts);
+  if (d.kit) return hasCarModel(d.kit) ? buildKitCar(d, opts) : placeholderCar(d, d.kit);
+  if (d.glb) return hasCarModel(d.glb.key) ? buildGlbCar(d, opts) : placeholderCar(d, d.glb.key);
   if (d.surface) return buildSurfaceCar(d, opts);
   const color = opts.color ?? d.color, env = ENV;
   const root = new THREE.Group();
@@ -394,4 +396,92 @@ function buildGlbCar(d, opts) {
   shadow.position.set(0, -0.565, (b.max.z + b.min.z) / 2); shadow.renderOrder = 1; root.add(shadow);
   const setHood = open => { body.hood.rotation.x = -open * 1.0; };
   return { root, exterior, cabin, wheels, tailLight: { material: body.tailMat }, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: head, paint: body.mats, rimMats, parts: body.byNode };
+}
+
+// Mientras se descarga el modelo: coche vacío con la misma forma de datos; pending avisa cuando ya se puede construir.
+function placeholderCar(d, key) {
+  const root = new THREE.Group(), exterior = new THREE.Group(), cabin = new THREE.Group(); root.add(exterior); exterior.add(cabin);
+  const wheels = [0, 1, 2, 3].map(() => { const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.add(spin); root.add(pivot); return { pivot, spin }; });
+  const mat = new THREE.MeshStandardMaterial();
+  return { root, exterior, cabin, wheels, tailLight: { material: mat }, lights: [], setHood: () => {}, setPopups: () => {}, setExhaust: () => {},
+    design: d, headMat: mat, paint: {}, rimMats: [], pending: loadCarModel(key) };
+}
+
+// Coche "kit" (cars/glbCar.js, buildKitBody): sus ruedas, capó y luces; cabina y medidas sacadas del modelo.
+function buildKitCar(d, opts) {
+  const env = ENV;
+  const body = buildKitBody(d.kit, opts.color ?? d.color, env);
+  const { exterior, cabin, meta } = body;
+  const root = new THREE.Group(); root.add(exterior);
+  // Medidas para la cabina de piloto (cockpit.js) y el garaje, desplazadas al volante del modelo.
+  if (!d.cabin) {
+    const st = meta.steer.getCenter(new THREE.Vector3()), ws = meta.ws, side = meta.side.isEmpty() ? ws : meta.side;
+    const dy = st.y - 0.13, dz = st.z - 0.1;
+    Object.assign(d, {
+      groundY: meta.ground, cockpitY: dy, cockpitZ: dz, eyeY: 0.5,
+      cabin: { wsBase: [ws.max.z - dz, ws.min.y - dy], wsTop: [ws.min.z - dz, ws.max.y - dy], roofEnd: [ws.min.z - 0.8 - dz, meta.all.max.y - 0.04 - dy],
+        rear: [meta.all.min.z + 0.5 - dz, meta.all.max.y - 0.3 - dy], baseW: Math.min(1.5, ws.max.x - ws.min.x), tumble: 0.25, bPillar: ws.min.z - 0.6 - dz },
+      belt: [[ws.max.z, side.min.y - dy], [ws.min.z - 1, side.min.y - dy]],
+      engineY: meta.hood.isEmpty() ? -0.08 : meta.hood.max.y - 0.37, engineZ: meta.hood.isEmpty() ? 0 : meta.hood.getCenter(new THREE.Vector3()).z - 1.26,
+    });
+    d.wheels = { ...d.wheels, x: meta.track, z: meta.wheelZ, radius: meta.r };
+  }
+  const add = (geo, mat, p, parent = exterior) => { const m = new THREE.Mesh(geo, mat); m.position.copy(p); parent.add(m); return m; };
+  const black = new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: 0.6 });
+  // Faros (luz real).
+  const lights = [];
+  if (!meta.head.isEmpty()) for (const s of [1, -1]) {
+    const hb = meta.head, sp = new THREE.SpotLight(0xfff1d0, 30, 45, 0.45, 0.5, 1.6);
+    sp.position.set(s * (hb.max.x - 0.15), (hb.min.y + hb.max.y) / 2, hb.max.z + 0.03); sp.target.position.set(sp.position.x * 0.5, -0.6, sp.position.z + 12);
+    root.add(sp, sp.target); lights.push(sp);
+  }
+  // Matrículas japonesas donde el modelo tenía las suyas.
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(opts.plate || '23-45'), roughness: 0.5, emissive: 0x333333 });
+  for (const [b, back] of [[meta.plateFront, false], [meta.plateRear, true]]) {
+    if (!b) continue;
+    const p = b.getCenter(new THREE.Vector3()); p.z = back ? b.min.z - 0.004 : b.max.z + 0.004;
+    add(new THREE.BoxGeometry(0.34, 0.17, 0.01), black, p);
+    const t = add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, p); t.position.z += back ? -0.006 : 0.006; if (back) t.rotation.y = Math.PI;
+  }
+  // Escapes: los de serie van en el modelo; las piezas del garaje añaden salidas bajo el paragolpes.
+  const exhaustGroup = new THREE.Group(); exterior.add(exhaustGroup);
+  function setExhaust(level = 0) {
+    exhaustGroup.clear();
+    if (!level) return;
+    const ti = level === 3, k0 = level === 2 ? 1.3 : 1.15;
+    const tipMat = new THREE.MeshPhysicalMaterial({ color: ti ? 0x6a7ad0 : 0xc8c8d0, metalness: 1, roughness: ti ? 0.3 : 0.2, side: THREE.DoubleSide, envMap: env, iridescence: ti ? 1 : 0, iridescenceIOR: 1.6 });
+    const z = meta.all.min.z + 0.12, y = meta.ground + 0.24;
+    for (const x of level === 3 ? [-0.5, -0.38, 0.38, 0.5] : [-0.45, 0.45]) {
+      const e = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * k0, 0.044 * k0, 0.22, 18, 1, true).rotateX(Math.PI / 2), tipMat); e.position.set(x, y, z); exhaustGroup.add(e);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.036 * k0, 16), black); hole.position.set(x, y, z - 0.08); hole.rotation.y = Math.PI; exhaustGroup.add(hole);
+    }
+  }
+  setExhaust(opts.exhaust || 0);
+  // Ruedas: las del modelo con la llanta de serie; con otra llanta del garaje, las nuestras a su medida.
+  const W = d.wheels, rim = opts.rim || W.rim, own = rim === W.rim, rimMats = [];
+  const wheels = ['FL', 'FR', 'RL', 'RR'].map(k => {
+    const ow = body.wheels[k], pivot = new THREE.Group(), spin = new THREE.Group(); pivot.add(spin);
+    if (own && ow) spin.add(ow.mesh);
+    else {
+      const w = buildWheel(meta.r, rim, opts.rimColor ?? W.rimColor, W.caliper, env, { rimK: W.rimK, halfW: W.halfW });
+      rimMats.push(w.materials.metal);
+      const sx = k[1] === 'L' ? 1 : -1;
+      const side = new THREE.Group(); side.scale.x = sx; side.add(w.spin); spin.add(side);
+      const fixed = new THREE.Group(); fixed.scale.x = sx; fixed.add(w.fixed); pivot.add(fixed);
+    }
+    const c = ow ? ow.center : new THREE.Vector3((k[1] === 'L' ? 1 : -1) * meta.track, -0.25, k[0] === 'F' ? meta.wheelZ[0] : meta.wheelZ[1]);
+    pivot.position.set(c.x, -0.25, c.z); root.add(pivot);
+    return { pivot, spin };
+  });
+  // Sombra de contacto.
+  const sc = document.createElement('canvas'); sc.width = sc.height = 64;
+  const sx = sc.getContext('2d'), gr = sx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
+  const b = meta.all;
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(b.max.x - b.min.x + 0.4, b.max.z - b.min.z + 0.5).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+  shadow.position.set(0, meta.ground + 0.015, (b.max.z + b.min.z) / 2); shadow.renderOrder = 1; root.add(shadow);
+  const setHood = open => { body.hood.rotation.x = -open * 1.0; };
+  return { root, exterior, cabin, wheels, tailLight: { material: body.tailMat }, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: body.headMat, paint: body.mats, rimMats };
 }
