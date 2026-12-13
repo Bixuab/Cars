@@ -64,4 +64,9 @@ Kaze nuevo (Fase 4, en revisión con el usuario): superficie suave de control (B
 con zonas recortadas y cavidades (rejilla, faros, pilotos, pasos de rueda); diseño en `src/game/cars/coupe.js`
 (filas de control KAZE_ROWS), inspirado en el coupé gratuito de MMCWorks (CC-BY). Cristal con transmisión.
 Tora y Hoshi siguen con el loft antiguo hasta que el usuario apruebe el Kaze. Estudio: `&view=ref` y `&color=`.
-Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".
+Kaze actual (Fase 4): modelo 3D de artista "Generic Sport Coupé" de MMC Works (CC BY 4.0, crédito en `CREDITOS.md`
+y en la ayuda), en `public/models/kaze-base.glb` (LFS). Cargador `src/game/cars/glbCar.js`: escala 0,878 para que
+batalla y ruedas cuadren con la física, pintura propia sobre su textura (zona roja = chapa), cristal sin transmission
+(rendimiento), piezas unidas por material, capó articulado, cabina oculta en 1ª persona. Cambios para derivar coches:
+`mods` (nose/tail: acortar o alargar voladizos, roof: bajar techo, spoiler: wing|duck); estudio con `&mods=...&rim=...`.
+Si el GLB no carga se usa el Kaze de superficie (coupe.js). Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".

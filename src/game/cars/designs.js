@@ -7,7 +7,9 @@ export const DESIGNS = {
   kaze: {
     id: 'kaze', name: 'Kaze RS', tagline: 'Coupé ligero de propulsión trasera',
     color: 0x1fb6ff,
-    surface: true,   // modelado como superficie suave (cars/coupe.js)
+    surface: true,   // modelado como superficie suave (cars/coupe.js), si no hay modelo 3D cargado
+    // Modelo 3D de base (MMC Works, CC-BY): escala para que la batalla y las ruedas cuadren con la física.
+    glb: { key: 'coupe', s: 0.878, z: 0.286, plates: { front: [0, 0.33, 2.09], rear: [0, 0.62, -2.6] }, exhaust: [0.609, 0.288, -2.44] },
     width: 1.9, length: [2.3, -2.24],
     wheels: { z: [1.3, -1.28], x: 0.79, radius: 0.335, rimK: 0.71, halfW: 0.125, rim: 'five', rimColor: 0xc9ccd4, caliper: 0xd02a2a },
     archR: 0.37, sill: -0.44,
@@ -17,11 +19,13 @@ export const DESIGNS = {
     // Frontal y trasera reales (de abajo arriba / de arriba abajo); true = arista viva.
     front: [[2.1, -0.43], [2.19, -0.37, true], [2.215, -0.22], [2.21, -0.04, true], [2.19, -0.03, true], [2.19, 0.01], [2.15, 0.055, true]],
     rear: [[-2.255, 0.385, true], [-2.27, 0.33], [-2.285, 0.08, true], [-2.33, 0.06, true], [-2.35, -0.08], [-2.34, -0.3, true], [-2.24, -0.43]],
-    belt: [[0.88, 0.3], [-1.2, 0.335]],
+    belt: [[0.88, 0.25], [-1.2, 0.27]],
     deck: [[-1.62, 0.365], [-2.12, 0.388], [-2.245, 0.39]],
     tail: { top: [-2.27, 0.33], mid: [-2.35, -0.05], low: [-2.24, -0.42] },
     // Cabina: base del parabrisas, borde superior, techo, luneta.
-    cabin: { wsBase: [0.64, 0.31], wsTop: [-0.02, 0.68], roofEnd: [-0.75, 0.74], rear: [-1.85, 0.46], baseW: 1.5, tumble: 0.3, bPillar: -0.6 },
+    // Medidas del modelo 3D (para la cabina de la vista de piloto).
+    cabin: { wsBase: [0.6, 0.23], wsTop: [-0.09, 0.55], roofEnd: [-0.8, 0.61], rear: [-1.72, 0.38], baseW: 1.42, tumble: 0.3, bPillar: -0.6 },
+    eyeY: 0.47,
     headlights: 'popup', taillights: 'bar', spoiler: 'duck', exhaust: [[-0.5, 1]],
     stripe: null, hoodVent: false, engineY: -0.08,
     stats: { mass: 1150, hp: 1, drive: 'RWD', grip: 1.0 },

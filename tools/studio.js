@@ -2,7 +2,7 @@
 // ?car=kaze&view=side|front|rear|top|q1|q2|q3|engine&bg=day|night&hood=1
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildCar, initCarEnv, setCarEnv } from '../src/game/carModel.js';
+import { buildCar, initCarEnv, setCarEnv, loadCarModels } from '../src/game/carModel.js';
 import { buildEngine } from '../src/game/engineModel.js';
 
 const q = new URLSearchParams(location.search);
@@ -34,7 +34,11 @@ if (day) {
 }
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: day ? 0x8a8c90 : 0x15141a, roughness: 0.9 }));
 ground.position.y = -0.58; ground.receiveShadow = true; scene.add(ground);
-const car = buildCar(q.get('car') || 'kaze', q.get('color') ? { color: parseInt(q.get('color'), 16) } : {});
+await loadCarModels();
+// &mods=nose:0.12,tail:0.08,roof:0.04,spoiler:wing  &rim=mesh&rimColor=222222 (pruebas de cambios sobre el modelo base)
+const mods = q.get('mods') ? Object.fromEntries(q.get('mods').split(',').map(t => { const [k, v] = t.split(':'); return [k, isNaN(+v) ? v : +v]; })) : undefined;
+const car = buildCar(q.get('car') || 'kaze', { ...(q.get('color') ? { color: parseInt(q.get('color'), 16) } : {}), mods,
+  ...(q.get('rim') ? { rim: q.get('rim') } : {}), ...(q.get('rimColor') ? { rimColor: parseInt(q.get('rimColor'), 16) } : {}) });
 car.lights.forEach(l => { l.visible = !day; });
 car.setPopups?.(q.get('pop') ? 1 : 0);
 scene.add(car.root); window.__car = car;
