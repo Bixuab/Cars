@@ -26,7 +26,7 @@ if (day) {
   scene.environment = pm.fromScene(st, 0.01).texture; setCarEnv(scene.environment); void RoomEnvironment;
   scene.background = new THREE.Color(0xb8bcc4);
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 8, 3); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); scene.add(sun);
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); scene.add(sun);
   scene.add(new THREE.HemisphereLight(0xdde6ff, 0x55504a, 1.0));
 } else {
   scene.background = new THREE.Color(0x0a0812);

@@ -94,7 +94,7 @@ export function buildCar(designId = 'kaze', opts = {}) {
     }
   } else {
     for (const s of [1, -1]) {
-      const x = s * hw * 0.64, y = ny + 0.065, z = sz(x, y) - 0.015;
+      const x = s * hw * 0.56, y = ny + 0.065, z = sz(x, y) - 0.015;
       add(new THREE.TorusGeometry(0.085, 0.014, 8, 24), chrome, x, y, z);
       add(new THREE.CircleGeometry(0.08, 24), head, x, y, z - 0.004);
       headPos.push([x, y, z + 0.02]);
@@ -157,8 +157,10 @@ export function buildCar(designId = 'kaze', opts = {}) {
     if (d.headlights === 'slim') for (const s of [1, -1]) lensOn(s > 0 ? H * 0.42 : -H * 0.86, s > 0 ? H * 0.86 : -H * 0.42, fy + 0.02, fy + 0.12, clearL, true);
   }
   const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(opts.plate || '23-45'), roughness: 0.5, emissive: 0x333333 });
-  add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.09, sz(0.17, -0.09, false) - 0.004).rotation.y = Math.PI;
-  add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.115, sz(0.17, -0.115) + 0.004);
+  { const zb = Math.min(...[-0.17, 0, 0.17].flatMap(x => [-0.17, -0.01].map(y => sz(x, y, false)))), zf = Math.max(...[-0.17, 0, 0.17].flatMap(x => [-0.19, -0.04].map(y => sz(x, y)))); 
+    add(new THREE.BoxGeometry(0.35, 0.18, 0.01), black, 0, -0.09, zb - 0.002); add(new THREE.BoxGeometry(0.35, 0.18, 0.01), black, 0, -0.115, zf + 0.002);
+    add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.09, zb - 0.008).rotation.y = Math.PI;
+    add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.115, zf + 0.008); }
   // Escape: 0 de serie (salida del diseño), 1 doble, 2 doble ancho, 3 cuádruple de titanio con silencioso visible.
   const exhaustGroup = new THREE.Group(); exterior.add(exhaustGroup);
   const zx = d.tail.low[0];

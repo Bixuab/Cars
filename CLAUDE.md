@@ -44,7 +44,8 @@ Mejoras guardadas por coche (`src/sim/shop.js`: las del coche activo arriba en l
 Datos de coches y piezas: `src/sim/parts.js`. Diseños visuales (perfiles inventados): `src/game/cars/designs.js`.
 Carrocería por código con secciones transversales ("loft", `src/game/cars/body.js`): sección real con aristas vivas
 (faldón, nervio lateral, hombro, junta capó/aleta, moldura de cintura negra), toma de aire hueca con rejilla y labio,
-faros escamoteables enrasados, llantas cóncavas; pasos
+faros escamoteables enrasados, llantas cóncavas; frontal y trasera reales (`front`/`rear` en designs.js, con aristas):
+paragolpes que sobresale, panel de pilotos metido, borde del maletero; extremos curvos en planta; pasos
 de rueda recortados, cristales/juntas/pilotos/rejillas dibujados en un mapa de detalle con proyección por caras.
 Medidas reales de su clase (Kaze 4,45 m, Tora 4,55 m, Hoshi 4,0 m). Fotos de referencia solo para proporciones
 y detalles (no se copian diseños). Estudio de comparación: `npm run dev` y abrir `/tools/studio.html?car=kaze&view=q1`

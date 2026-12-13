@@ -15,9 +15,25 @@ function sampleCurve(pts, n) {
 }
 
 export function profile(d) {
-  const top = sampleCurve([d.nose.lip, d.nose.tip, d.nose.top, ...d.hood, ...d.belt, ...d.deck, d.tail.top, d.tail.mid, d.tail.low], 400);
-  const outline = [[d.tail.low[0] + 0.05, d.sill], [d.nose.lip[0] - 0.05, d.sill], ...top];
-  return { outline, top };
+  const pts = [...(d.front || [d.nose.lip, d.nose.tip, d.nose.top]), ...d.hood, ...d.belt, ...d.deck, ...(d.rear || [d.tail.top, d.tail.mid, d.tail.low])];
+  // Tramos entre aristas vivas: curva suave dentro de cada tramo, esquina en las uniones.
+  const top = [], corners = [];
+  let run = [pts[0]];
+  const flush = () => {
+    if (run.length < 2) return;
+    const len = run.reduce((a, p, i) => i ? a + Math.hypot(p[0] - run[i - 1][0], p[1] - run[i - 1][1]) : 0, 0), n = Math.max(2, Math.ceil(len / 0.012));
+    const smp = run.length > 2 ? sampleCurve(run.map(p => [p[0], p[1]]), n) : Array.from({ length: n + 1 }, (_, k) => [run[0][0] + (run[1][0] - run[0][0]) * k / n, run[0][1] + (run[1][1] - run[0][1]) * k / n]);
+    if (top.length) smp.shift();
+    top.push(...smp);
+  };
+  for (let i = 1; i < pts.length; i++) {
+    run.push(pts[i]);
+    if (pts[i][2] === true && i < pts.length - 1) { flush(); corners.push(pts[i][0]); run = [pts[i]]; }
+  }
+  flush();
+  const zs = top.map(p => p[0]);
+  const outline = [[Math.min(...zs) + 0.06, d.sill], [Math.max(...zs) - 0.06, d.sill], ...top];
+  return { outline, top, corners };
 }
 
 // Corte vertical del contorno cerrado en z: [y mínima, y máxima] o null.
@@ -82,7 +98,7 @@ function detailMap(d, info) { // el color de la pintura va en el mapa (los detal
   const ex = em.getContext('2d'); ex.fillStyle = '#000'; ex.fillRect(0, 0, ATL.W, ATL.H);
   const gap = 'rgba(10,10,14,0.85)';
   const line = (P, pts, w) => { x.strokeStyle = gap; x.lineWidth = w; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo : x.moveTo).call(x, ...P(...p))); x.stroke(); };
-  const { belt, sill, df, dr, cut, hoodFront, hwHood, zt, zr } = info;
+  const { belt, sill, df, dr, cut, hoodFront, hwHood, zt, zr } = info; void zt;
   const beltAt = z => lerpPts(d.belt, z);
   // Puerta (con esquina superior trasera siguiendo la cintura).
   line(S, [[df, sill + 0.07], [df, beltAt(df) + 0.005]], 3);
@@ -105,8 +121,9 @@ function detailMap(d, info) { // el color de la pintura va en el mapa (los detal
   line(T, [[hoodFront, -hwHood], [hoodFront, hwHood]], 3);
   line(T, [[cut, hwHood], [hoodFront, hwHood]], 3); line(T, [[cut, -hwHood], [hoodFront, -hwHood]], 3);
   if (!d.cabin.hatch) {
-    const t0 = d.cabin.rear[0] - 0.05, t1 = zr + 0.12, tw = info.hw * 0.78;
-    line(T, [[t0, -tw], [t0, tw]], 3); line(T, [[t0, tw], [t1, tw]], 3); line(T, [[t0, -tw], [t1, -tw]], 3);
+    const t0 = d.cabin.rear[0] - 0.05, t1 = zr - 0.1, tw = hwHood + 0.02;
+    line(T, [[t0, -tw], [t0, tw]], 5); line(T, [[t0, tw], [t1, tw]], 5); line(T, [[t0, -tw], [t1, -tw]], 5);
+    line(S, [[t0, belt + 0.06], [t1, belt + 0.06]], 0); // (la junta lateral la marca la arista del maletero)
   }
   // Cristales (negro brillante: con el barniz de la pintura reflejan como vidrio) y juntas.
   const glassFill = (P, poly, y0, y1) => {
@@ -212,7 +229,7 @@ export function buildBody(d, color, env) {
   const exterior = new THREE.Group(), cabin = new THREE.Group();
   const hw = d.width / 2, fw = 0.28, C = d.cabin;
   const cut = C.wsBase[0] - 0.06, hoodFront = d.hood[0][0] - 0.1;
-  const { outline, top } = profile(d);
+  const { outline, top, corners } = profile(d);
   const zt = Math.max(...outline.map(p => p[0])), zr = Math.min(...outline.map(p => p[0]));
   const belt = d.belt[0][1];
 
@@ -226,13 +243,11 @@ export function buildBody(d, color, env) {
   const ghD = { ...d, flare: 0 };
   const gHalf = y => C.baseW / 2 * (1 - C.tumble * Math.max(0, (y - C.wsBase[1]) / (C.wsTop[1] - C.wsBase[1])));
   const G = (y, z) => gHalf(y) * Math.min(1, widthScale(ghD, belt - 0.2, z) + 0.05);
-  // Esquinas en planta (morro y cola): radio pequeño, como en un coche real (no una pastilla).
-  const RC = 0.17;
+  // Planta de los extremos: curva tipo superelipse (centro casi recto, esquinas redondeadas que envuelven).
+  const KE = 0.15;
   const plan = z => {
-    let k = 0;
-    if (z > zt - RC) k = RC - Math.sqrt(Math.max(0, RC * RC - (z - (zt - RC)) ** 2));
-    if (z < zr + RC) k = RC - Math.sqrt(Math.max(0, RC * RC - (zr + RC - z) ** 2));
-    return k;
+    const f = Math.min(1, Math.max(0, (z - zr) / KE)) ** (1 / 3) * Math.min(1, Math.max(0, (zt - z) / KE)) ** (1 / 3);
+    return hw * (1 - f);
   };
   // Ancho máximo (en el nervio lateral) solo según z; ensanche de aletas aparte.
   const zfW = d.nose.tip[0] - 0.55, zrW = d.tail.mid[0] + 0.45;
@@ -281,6 +296,9 @@ export function buildBody(d, color, env) {
   for (let z = zr + 0.0015; z < zt - 0.0015; z += 0.02) zs.push(z);
   for (const e of [zr, zt]) for (const dz of [0.003, 0.006, 0.01, 0.015]) zs.push(e === zr ? e + dz : e - dz);
   for (const z of [cut, cut - 0.012, hoodFront, hoodFront + 0.012, C.wsBase[0] + 0.004]) zs.push(z);
+  for (let z = zr + 0.004; z < zr + 0.12; z += 0.006) zs.push(z);
+  for (let z = zt - 0.004; z > zt - 0.12; z -= 0.006) zs.push(z);
+  for (const zc of corners) for (const dz of [0, -0.003, 0.003]) zs.push(zc + dz);
   zs.sort((a, b) => a - b);
 
   // Mitad derecha del anillo (de abajo en el centro a arriba en el centro); misma cantidad de puntos siempre.
@@ -333,6 +351,7 @@ export function buildBody(d, color, env) {
   }
 
   const secs = zs.map(z => ({ z, s: section(z) })).filter(o => o.s);
+  const CREASE_Z = new Set(); corners.forEach(zc => { const i = secs.findIndex(o => Math.abs(o.z - zc) < 1e-9); if (i > 0 && i < secs.length - 1) CREASE_Z.add(i); });
   const n = TAGS.length, ringN = 2 * n - 2;
   const ringIdx = j => j < n ? j : 2 * n - 2 - j;          // índice en la mitad derecha
   const ringSign = j => j < n ? 1 : -1;
@@ -348,10 +367,12 @@ export function buildBody(d, color, env) {
   }));
 
   // Normal en una arista viva: tangente del anillo solo hacia un lado (side 1: hacia j+1).
-  const creaseN = (i, j, side) => {
-    const ring = verts[i], a = verts[Math.min(i + 1, verts.length - 1)][j], b = verts[Math.max(i - 1, 0)][j];
-    const tz = a.clone().sub(b);
-    const tr = side > 0 ? ring[(j + 1) % ringN].clone().sub(ring[j]) : ring[j].clone().sub(ring[(j - 1 + ringN) % ringN]);
+  const creaseN = (i, j, side, sideZ) => {
+    const ring = verts[i], L = verts.length - 1;
+    const tz = CREASE_Z.has(i) ? (sideZ > 0 ? verts[Math.min(i + 1, L)][j].clone().sub(ring[j]) : ring[j].clone().sub(verts[Math.max(i - 1, 0)][j]))
+      : verts[Math.min(i + 1, L)][j].clone().sub(verts[Math.max(i - 1, 0)][j]);
+    const tr = CREASE.has(ringIdx(j)) ? (side > 0 ? ring[(j + 1) % ringN].clone().sub(ring[j]) : ring[j].clone().sub(ring[(j - 1 + ringN) % ringN]))
+      : ring[(j + 1) % ringN].clone().sub(ring[(j - 1 + ringN) % ringN]);
     return tr.cross(tz).normalize();
   };
 
@@ -369,7 +390,7 @@ export function buildBody(d, color, env) {
   const inArch = (y, z) => wheelZ.some(wz => Math.hypot(z - wz, y - WHEEL_Y) < R);
 
   // Hueco real de la toma de aire delantera: [medio ancho, y baja, y alta].
-  const INTAKE = { popup: [hw * 0.6, -0.36, -0.2], slim: [hw * 0.66, -0.36, -0.17], round: [hw * 0.5, -0.34, -0.2] }[d.headlights] || null;
+  const INTAKE = { popup: [hw * 0.58, -0.33, -0.2], slim: [hw * 0.62, -0.34, -0.17], round: [hw * 0.5, -0.32, -0.2] }[d.headlights] || null;
   const groups = { ext: [], cab: [], hood: [] }; // listas de [a,b,c, material]
   const MAT = { paint: 0, glass: 1, trim: 2, under: 3 };
   for (let i = 0; i < verts.length - 1; i++) {
@@ -393,7 +414,7 @@ export function buildBody(d, color, env) {
         if (li === first('g') || li === first('g') + 1) mat = MAT.trim; // moldura de cintura negra
       }
       if (!gh && (tag === 'c' || tag === 'g') && cz > cut && cz < hoodFront && Math.abs(cx) < hw - fw) part = 'hood';
-      groups[part].push([[i, j], [i, j1], [i + 1, j1], mat, j], [[i, j], [i + 1, j1], [i + 1, j], mat, j]);
+      groups[part].push([[i, j], [i, j1], [i + 1, j1], mat, j, i], [[i, j], [i + 1, j1], [i + 1, j], mat, j, i]);
     }
   }
   // Tapas de los extremos (abanico).
@@ -429,14 +450,14 @@ export function buildBody(d, color, env) {
     list.sort((a, b) => a[3] - b[3]);
     const pos = [], nor = [], uv = [], g = new THREE.BufferGeometry();
     let start = 0, cur = -1, count = 0;
-    for (const [a, b, c, m, qj] of list) {
+    for (const [a, b, c, m, qj, qi] of list) {
       if (m !== cur) { if (cur >= 0) g.addGroup(start, count, cur); cur = m; start = pos.length / 3; count = 0; }
       const fn = new THREE.Vector3(), pa = verts[a[0]][a[1]], pb = verts[b[0]][b[1]], pc = verts[c[0]][c[1]];
       fn.subVectors(pb, pa).cross(new THREE.Vector3().subVectors(pc, pa)).normalize();
       const cxx = (pa.x + pb.x + pc.x) / 3, cyy = (pa.y + pb.y + pc.y) / 3, czz = (pa.z + pb.z + pc.z) / 3;
       for (const [si, ri] of [a, b, c]) {
         const v = verts[si][ri];
-        const nn = qj != null && ri < ringN && CREASE.has(ringIdx(ri)) ? creaseN(si, ri, ri === qj ? 1 : -1) : nrm[si][ri];
+        const nn = qj != null && ri < ringN && (CREASE.has(ringIdx(ri)) || CREASE_Z.has(si)) ? creaseN(si, ri, ri === qj ? 1 : -1, si === qi ? 1 : -1) : nrm[si][ri];
         // Arista viva si la normal suave se aleja mucho de la de la cara (bordes de pasos de rueda, cortes).
         const useN = nn.dot(fn) > 0.5 ? nn : fn;
         pos.push(v.x - offset[0], v.y - offset[1], v.z - offset[2]); nor.push(useN.x, useN.y, useN.z);
@@ -473,7 +494,7 @@ export function buildBody(d, color, env) {
   // Labios de los pasos de rueda y pasos interiores negros.
   const dark = new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.95, side: THREE.DoubleSide });
   for (const wz of wheelZ) for (const s of [1, -1]) {
-    const a0 = Math.asin(Math.max(-1, Math.min(1, (d.sill + 0.02 - WHEEL_Y) / R)));
+    const a0 = Math.asin(Math.max(-1, Math.min(1, (d.sill + 0.12 - WHEEL_Y) / R)));
     const pts = [];
     for (let k = 0; k <= 40; k++) { const t = Math.PI - a0 + (2 * a0 - Math.PI) * k / 40; const z = wz + R * Math.cos(t), y = WHEEL_Y + R * Math.sin(t); pts.push(new THREE.Vector3(s * (X(y, z) - 0.012), y, z)); }
     exterior.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.016, 6), paint));
@@ -491,7 +512,7 @@ export function buildBody(d, color, env) {
   // Torretas de amortiguador con tornillos.
   for (const s of [1, -1]) {
     const tx = s * (hw - fw - 0.06), tz = wheelZ[0], ty = topAt(top, tz) - 0.14;
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.13, 0.3, 24), bay); t.position.set(tx, ty - 0.15, tz); exterior.add(t);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.3, 24), bay); t.position.set(tx, ty - 0.15, tz); exterior.add(t);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 14), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.5 })); cap.position.set(tx, ty + 0.005, tz); exterior.add(cap);
     for (let k = 0; k < 3; k++) { const a = k * 2.1; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.015, 8), new THREE.MeshStandardMaterial({ color: 0x9a9ca2, metalness: 0.8, roughness: 0.35 })); b.position.set(tx + Math.cos(a) * 0.06, ty + 0.003, tz + Math.sin(a) * 0.06); exterior.add(b); }
   }
