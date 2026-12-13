@@ -74,7 +74,8 @@ y 10 sobre modelos "kit" de Daniel Zhabotinsky (CC BY): Hoshi, Tsubame, Mori, Ku
 Hinotori, Raijin (americanos), Hako (furgoneta). `buildKitBody` (glbCar.js) gira el modelo (+X→+Z), usa sus ruedas,
 capó, luces y sitios de matrícula, y mide cabina/volante/suelo (`kitMeta`). Física por coche: `wheelZ`, `wheelX`,
 `wheelRadius`, `half` en parts.js (medidas del modelo). Los modelos se cargan al usarlos (`loadCarModel`; el garaje espera).
-Vista de piloto: interior real de cada modelo espejado (volante a la derecha, Japón) en `interior` (glbCar.js);
+Vista de piloto: interior real de cada modelo, sin espejar: cada coche lleva el volante donde lo trae su modelo
+(decisión del usuario; hoy los 12 a la izquierda). Interior en `interior` (glbCar.js); `cockpit.layout.driverX` = lado;
 el volante del modelo va en `cockpit.wheel` (useInterior) y gira; nuestras manos y palanca se colocan con `cockpit.layout`.
 Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".
 Progresión (`src/sim/progress.js`): partida nueva = eliges coche de inicio (Hoshi, Tsubame, Hako). XP por encargos

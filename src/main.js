@@ -344,7 +344,7 @@ async function boot() {
       head.prevV = (head.prevV || new THREE.Vector3()).copy(lv);
       if (fov !== 62) { fov = 62; camera.fov = fov; camera.updateProjectionMatrix(); }
       head.off.set(-head.ax * 0.004, 0, -head.az * 0.003);
-      camera.position.set(EYE.x, (model.design.eyeY ?? EYE.y) + (model.design.cockpitY || 0), EYE.z + (model.design.cockpitZ || 0)).add(head.off).applyMatrix4(model.root.matrixWorld);
+      camera.position.set(cockpit.layout.driverX ?? EYE.x, (model.design.eyeY ?? EYE.y) + (model.design.cockpitY || 0), EYE.z + (model.design.cockpitZ || 0)).add(head.off).applyMatrix4(model.root.matrixWorld);
       head.eul.set(Math.max(-0.03, Math.min(0.03, head.az * 0.0025)), head.ax * 0.003, -head.ax * 0.0035);
       camera.quaternion.copy(model.root.quaternion).multiply(head.ofs).multiply(head.q.setFromEuler(head.eul));
     } else {

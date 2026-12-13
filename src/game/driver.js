@@ -1,5 +1,5 @@
 // Brazos del conductor y palanca de cambios animada.
-// Al cambiar: la mano izquierda suelta el volante, va a la palanca, mete la marcha y vuelve.
+// Al cambiar: la mano del lado de la palanca (izquierda con volante a la derecha y al revés) va a la palanca y vuelve.
 import * as THREE from 'three';
 import { Engine } from '../sim/engine.js';
 import { DRIVER_X } from './cockpit.js';
@@ -81,14 +81,15 @@ export class Driver {
     const g = this.cockpit.group, wheel = this.cockpit.wheel, L = this.cockpit.layout;
     if (L) {   // palanca y agarre según el interior del coche
       this.lever.position.copy(L.lever); this.ring.position.copy(L.lever);
-      for (const arm of this.arms) arm.grip.set(-arm.side * L.gripR, 0, 0);
+      for (const arm of this.arms) { arm.grip.set(-arm.side * L.gripR, 0, 0); arm.shoulder.x = L.driverX + arm.side * 0.21; }
     }
+    const shiftSide = (L?.driverX ?? DRIVER_X) < 0 ? 1 : -1;   // el brazo que queda hacia el centro del coche
     g.updateMatrixWorld(true);
     for (const arm of this.arms) {
       // Agarre del volante (gira con él) en coordenadas de la cabina.
       const onWheel = this.tmp.copy(arm.grip); wheel.localToWorld(onWheel); g.worldToLocal(onWheel);
       let target = onWheel;
-      if (arm.side === 1 && leftBlend > 0) {
+      if (arm.side === shiftSide && leftBlend > 0) {
         const knob = this.tmp2.set(0, 0, 0); this.knob.localToWorld(knob); g.worldToLocal(knob);
         knob.y += 0.03;
         target = onWheel.clone().lerp(knob, leftBlend);

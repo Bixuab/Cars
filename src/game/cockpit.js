@@ -206,7 +206,7 @@ export function buildCockpit(design = null, trimId = 'negro') {
   }
   // Interior real del modelo 3D: se oculta nuestra carcasa, cuadro y volante; el volante del modelo gira en wheelSpin
   // y las manos y la palanca se colocan sobre él (layout lo usa driver.js).
-  const layout = { lever: new THREE.Vector3(0.03, 0.15, 0), gripR: WHEEL_R };
+  const layout = { lever: new THREE.Vector3(0.03, 0.15, 0), gripR: WHEEL_R, driverX: DRIVER_X };   // driverX: lado del volante (+ izquierda, − derecha)
   let modelSteer = [];
   function useInterior(st) {
     const real = !!st;
@@ -216,12 +216,13 @@ export function buildCockpit(design = null, trimId = 'negro') {
     if (real) {
       wheel.position.copy(st.pos).sub(g.position); wheel.rotation.copy(st.rot);
       st.meshes.forEach(m => { wheelSpin.add(m); modelSteer.push(m); });
+      const dx = layout.driverX = st.pos.x;
       layout.lever.set(0.0, wheel.position.y - 0.27, wheel.position.z - 0.12); layout.gripR = st.radius;
-      amb.position.set(DRIVER_X + 0.3, wheel.position.y + 0.12, wheel.position.z - 0.45); amb.intensity = 1.3;   // luz suave, lejos del techo
-      amb2.position.set(-DRIVER_X, wheel.position.y + 0.05, wheel.position.z - 0.5); amb2.intensity = 0.6;
+      amb.position.set(dx - Math.sign(dx) * 0.3, wheel.position.y + 0.12, wheel.position.z - 0.45); amb.intensity = 1.3;   // luz suave, lejos del techo
+      amb2.position.set(-dx, wheel.position.y + 0.05, wheel.position.z - 0.5); amb2.intensity = 0.6;
     } else {
       wheel.position.copy(WHEEL_POS); wheel.rotation.set(-0.38, Math.PI, 0, 'YXZ');
-      layout.lever.set(0.03, 0.15, 0); layout.gripR = WHEEL_R;
+      layout.lever.set(0.03, 0.15, 0); layout.gripR = WHEEL_R; layout.driverX = DRIVER_X;
       amb.position.set(DRIVER_X + 0.25, 0.72, -0.1); amb.intensity = 2.6; amb2.position.set(-DRIVER_X, 0.6, -0.2); amb2.intensity = 1.2;
     }
   }

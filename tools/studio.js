@@ -55,9 +55,8 @@ else if (view === 'sideL') ortho(1.45, [10, 0.1, cz], [0, 0.1, cz]);
 else if (view === 'front') ortho(1.1, [0, 0.1, 10], [0, 0.1, 0]);
 else if (view === 'rear') ortho(1.1, [0, 0.1, -10], [0, 0.1, 0]);
 else if (view === 'top') ortho(2.6, [0, 10, cz], [0, 0, cz]);
-else if (view === 'driver') {   // vista de piloto con el interior del modelo (&mirror=1: volante a la derecha)
-  if (q.get('mirror')) car.cabin.scale.x = -1;
-  const d = car.design, ey = (d.eyeY ?? 0.5) + (d.cockpitY || 0) + car.root.position.y, ez = -0.43 + (d.cockpitZ || 0), ex = q.get('mirror') ? -0.38 : 0.38;
+else if (view === 'driver') {   // vista de piloto con el interior del modelo (volante donde lo trae cada coche)
+  const d = car.design, ey = (d.eyeY ?? 0.5) + (d.cockpitY || 0) + car.root.position.y, ez = -0.43 + (d.cockpitZ || 0), ex = car.steer?.pos.x ?? -0.38;
   persp(62, [ex, ey, ez], [ex * 0.6, ey - 0.12, ez + 5]);
 }
 else if (view === 'q1') persp(32, [-4.6, 1.1, 5.2], [0, -0.05, 0.1]);      // 3/4 delantero

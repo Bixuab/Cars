@@ -165,7 +165,6 @@ export function buildKitBody(key, color, env) {
   const steer = extractSteer(steerMeshes, exterior);
   mergeInto(shift, flat); mergeInto(cabin, cabin); mergeInto(hood, hood);
   exterior.remove(shift);
-  cabin.scale.x = -1;   // Japón: volante a la derecha (los modelos vienen con volante a la izquierda)
   return { exterior, interior: cabin, cabin: new THREE.Group(), steer, hood, wheels, meta, box, mats: { paint, glass: M.glass, head: M.head, tail }, headMat: headTex || M.head, tailMat: tail || M.tail };
 }
 
@@ -245,7 +244,6 @@ export function buildGlbBody(key, color, env, place) {
   const steer = extractSteer(steerMeshes, exterior);
   mergeInto(model, flat); mergeInto(cabin, cabin); mergeInto(hood, hood);
   exterior.remove(model);
-  cabin.scale.x = -1;   // volante a la derecha
   return { exterior, interior: cabin, cabin: new THREE.Group(), steer, hood, model, byNode, box, mats: { paint, glass, head, tail }, headMat: head, tailMat: tail };
 }
 
@@ -325,11 +323,10 @@ const STEER_TILT = 0.38;
 function extractSteer(list, exterior) {
   if (!list.length) return null;
   exterior.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(exterior.matrixWorld).invert(), mirror = new THREE.Matrix4().makeScale(-1, 1, 1);
+  // Cada coche conserva su volante donde lo trae el modelo (izquierda o derecha).
+  const inv = new THREE.Matrix4().copy(exterior.matrixWorld).invert();
   const geos = list.map(o => {
-    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)).applyMatrix4(mirror);
-    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
-    const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     o.parent?.remove(o);
     return { g, mat: o.material };
   });
