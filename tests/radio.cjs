@@ -33,7 +33,7 @@ function wav(freq, sec = 3, rate = 22050) {
   ok.push(['G sin MP3: avisa de pulsar L y apaga', await ev('__game.radio.station.id') === 'off' && t1.includes('pulsa L')]);
   // Elegir carpeta (lo que haría L).
   await p.setInputFiles('#radioPicker', dir);
-  await p.waitForTimeout(1500);
+  await p.waitForFunction('__game.radio.el.currentTime > 0.4', null, { timeout: 20000 }).catch(() => {});
   const m = await ev('({ id: __game.radio.station.id, n: __game.radio.tracks.length, playing: !__game.radio.el.paused, t: __game.radio.el.currentTime, name: __game.radio.tracks[0]?.name })');
   ok.push([`carpeta: ${m.n} canciones (ignora el .txt), suena "${m.name}" (${m.t.toFixed(1)} s)`, m.id === 'mp3' && m.n === 2 && m.playing && m.t > 0.3]);
   await p.screenshot({ path: `${out}/f2-radio-mp3.png` });

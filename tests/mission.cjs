@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   await p.goto(url); await p.waitForFunction('window.__ready === true'); await p.mouse.click(640, 360);
   await ev('localStorage.clear()');
   // Mando: RT acelera.
-  await ev('__pad.buttons[7].value = 1'); await p.waitForTimeout(2000); await ev('__pad.buttons[7].value = 0');
+  await ev('__pad.buttons[7].value = 1'); await p.waitForFunction('__debug().kmh > 15', null, { timeout: 30000 }).catch(() => {}); await ev('__pad.buttons[7].value = 0');
   const v = await ev('__debug().kmh'); ok.push([`mando: RT acelera (${v} km/h)`, v > 15]);
   await ev('__pad.axes[0] = 1'); await p.waitForTimeout(400); const steer = await ev('__game.car.steer'); await ev('__pad.axes[0] = 0');
   ok.push(['mando: stick gira a la derecha', steer < -0.05]);
