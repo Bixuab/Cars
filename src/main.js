@@ -15,12 +15,14 @@ import { CarAudio } from './game/audio.js';
 import { MissionSystem } from './sim/mission.js';
 import { Marker } from './game/markers.js';
 import { PhoneUI } from './game/phone.js';
-import { loadGame, saveGame } from './game/save.js';
+import { loadGame, saveGame, hasSave } from './game/save.js';
+import { DEALERS, dealerPos, dealerOpen, levelInfo, addXp, xpForJob, xpForRace, cargoOf, STARTERS } from './sim/progress.js';
+import { CARS } from './sim/parts.js';
 import { rng } from './game/textures.js';
 import { Garage } from './game/garage.js';
 import { measure } from './sim/perf.js';
 import { Minimap } from './game/minimap.js';
-import { normalizeSave } from './sim/shop.js';
+import { normalizeSave, defaultUpgrades } from './sim/shop.js';
 import { EXHAUSTS } from './sim/parts.js';
 import { RaceSystem, buildRoute, skillFor, BETS, CP_RADIUS } from './sim/race.js';
 import { ROAD_LINES } from './sim/grid.js';
@@ -55,6 +57,7 @@ async function boot() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  const isSaved = hasSave();
   const save0 = normalizeSave(loadGame());
   const car = new CarPhysics(RAPIER, world, city.spawn, city.spawnYaw, save0.car);
   initCarEnv(renderer);
@@ -94,7 +97,7 @@ async function boot() {
   // ---------- Encargos ----------
   const save = save0;
   const missions = new MissionSystem(city.stops, rng(Date.now() % 100000));
-  missions.money = save.money;
+  missions.money = save.money; missions.cargo = cargoOf(save.car);
   const accept = () => {
     if (garage.active) return garage.confirm();
     if (race.state === 'challenge') return startRace();
@@ -118,15 +121,34 @@ async function boot() {
   const perfCache = {};
   const perfFn = (id, t, ex) => perfCache[`${id}|${t}|${ex}`] ??= measure(RAPIER, t, id, ex);
   const inGarageZone = () => { const q = car.body.translation(); return Math.hypot(q.x - GARAGE.x, q.z - GARAGE.z) < 7 && Math.abs(car.speed) < 1.2; };
-  const openGarage = () => {
-    garage.open(save, perfFn, sv => {
-      if (car.carId !== sv.car) car.setCar(sv.car);
-      car.engine.turboLevel = sv.turboLevel;
-      car.engine.powerMult = EXHAUSTS[sv.exhaustLevel]?.power ?? 1;
-      audio.exhaustLevel = sv.exhaustLevel;
-      swapCar(sv.car, { ...carOpts(sv), trim: sv.trim });
-      missions.money = sv.money; phone.setMoney(sv.money); saveGame(sv); audio.cash();
-    });
+  // Aplica la partida (coche y piezas) al coche que conduces.
+  const applySave = (sv, sound = true) => {
+    if (car.carId !== sv.car) car.setCar(sv.car);
+    car.engine.turboLevel = sv.turboLevel;
+    car.engine.powerMult = EXHAUSTS[sv.exhaustLevel]?.power ?? 1;
+    audio.exhaustLevel = sv.exhaustLevel;
+    swapCar(sv.car, { ...carOpts(sv), trim: sv.trim });
+    missions.money = sv.money; missions.cargo = cargoOf(sv.car); phone.setMoney(sv.money); saveGame(sv);
+    if (sound) audio.cash();
+  };
+  const openGarage = () => garage.open(save, perfFn, applySave);
+  // ---------- Concesionarios (se abren por nivel) ----------
+  const dealers = DEALERS.map(d => {
+    const pos = dealerPos(d, ROAD_LINES), mark = new Marker(scene, d.color); mark.show(pos);
+    return { d, pos, mark, wait: 0, told: false };
+  });
+  const openDealer = id => { const D = dealers.find(o => o.d.id === id); if (D) garage.open(save, perfFn, applySave, D.d); };
+  // Nivel en pantalla (arriba a la derecha, bajo el dinero).
+  const lvlEl = document.createElement('div'); lvlEl.id = 'level'; hud.appendChild(lvlEl);
+  const showLevel = () => { const L = levelInfo(save.xp); lvlEl.innerHTML = `Nivel ${L.level}<i><b style="width:${(100 * L.into / L.need).toFixed(1)}%"></b></i>`; };
+  showLevel();
+  const giveXp = n => {
+    const r = addXp(save, n); saveGame(save); showLevel();
+    if (r.levelUp) {
+      audio.message();
+      const now = DEALERS.filter(d => d.level === r.level);
+      missions.say('Tokyo Drop', `¡Nivel ${r.level}!` + (now.length ? ` Se abre ${now.map(d => `${d.name} (${d.tagline.toLowerCase()})`).join(' y ')}. Míralo en el mapa.` : ''));
+    }
   };
   garage.onExit = () => { garage.close(); car.reset(); garageWait = 0; };
   input.onPress.Escape = () => { if (garage.active) garage.onExit(); };
@@ -244,6 +266,7 @@ async function boot() {
       if (ev === 'go') audio.beep([1760], 0.25, 0.25);
       if (ev === 'win' || ev === 'lose') {
         save.money += race.money; missions.money = save.money; phone.setMoney(save.money); saveGame(save);
+        giveXp(xpForRace(race.result.bet, race.result.won));
         ev === 'win' ? audio.cash() : audio.deny(); doneT = 5;
       }
     }
@@ -266,7 +289,10 @@ async function boot() {
 
     if (!racing) for (const ev of missions.update(frameDt, p, kmh)) {
       if (ev === 'message') audio.message();
-      if (ev === 'paid') { audio.cash(); save.money = missions.money; save.jobsDone++; saveGame(save); phone.setMoney(missions.money); }
+      if (ev === 'paid') {
+        audio.cash(); save.money = missions.money; save.jobsDone++; saveGame(save); phone.setMoney(missions.money);
+        const j = missions.job; if (j) giveXp(xpForJob(j.pay, j.paid > j.pay));
+      }
     }
     phone.sync(missions.messages);
     const st = missions.state, job = missions.job;
@@ -274,7 +300,20 @@ async function boot() {
     const atGarage = Math.hypot(p.x - GARAGE.x, p.z - GARAGE.z) < 7;
     garageWait = inGarageZone() ? garageWait + frameDt : 0;
     if (garageWait > 1.5) { garageWait = 0; openGarage(); }
-    phone.setHint(race.state === 'challenge' ? 'Elige apuesta ↑↓ y Enter / (A)' : race.state === 'racing' ? 'Pasa por los puntos amarillos' : atGarage && st !== 'offer' ? (garageWait > 0 ? 'Entrando al garaje…' : 'Garaje: párate para entrar') : st === 'offer' ? 'Enter / (A) / toca aquí para aceptar' : st === 'toPickup' ? 'Ve al punto azul y párate dentro' : st === 'toDrop' ? `Entrega en el punto rosa · extra: ${Math.max(0, Math.ceil(missions.timeLeft))} s` : '');
+    // Concesionarios: párate 1,5 s en su círculo. Si aún no tienes nivel, te lo dice el móvil.
+    let atDealer = null;
+    for (const D of dealers) {
+      D.mark.update(now / 1000, D.wait > 0);
+      const near = Math.hypot(p.x - D.pos.x, p.z - D.pos.z) < 7;
+      if (near) atDealer = D; else D.told = false;
+      D.wait = near && Math.abs(car.speed) < 1.2 && !garage.active && race.state === 'idle' ? D.wait + frameDt : 0;
+      if (D.wait > 1.5) {
+        D.wait = 0;
+        if (dealerOpen(D.d, save)) openDealer(D.d.id);
+        else if (!D.told) { D.told = true; audio.deny(); missions.say(D.d.name, `Cerrado para ti: necesitas nivel ${D.d.level}. Haz encargos y carreras para subir.`); }
+      }
+    }
+    phone.setHint(race.state === 'challenge' ? 'Elige apuesta ↑↓ y Enter / (A)' : race.state === 'racing' ? 'Pasa por los puntos amarillos' : atGarage && st !== 'offer' ? (garageWait > 0 ? 'Entrando al garaje…' : 'Garaje: párate para entrar') : atDealer && st !== 'offer' ? (dealerOpen(atDealer.d, save) ? `${atDealer.d.name}: párate para entrar` : `${atDealer.d.name} · nivel ${atDealer.d.level}`) : st === 'offer' ? 'Enter / (A) / toca aquí para aceptar' : st === 'toPickup' ? 'Ve al punto azul y párate dentro' : st === 'toDrop' ? `Entrega en el punto rosa · extra: ${Math.max(0, Math.ceil(missions.timeLeft))} s` : '');
     phone.setProgress(st === 'loading' || st === 'unloading' ? 1 - missions.timer / 2 : null);
     if (job && (st === 'toPickup' || st === 'loading')) markPick.show(job.pickup); else markPick.hide();
     if (job && (st === 'toDrop' || st === 'unloading')) markDrop.show(job.drop); else markDrop.hide();
@@ -289,7 +328,7 @@ async function boot() {
       const pick = st === 'toPickup' || st === 'loading';
       const mt = tgt ? { x: tgt.x, z: tgt.z, color: pick ? '#3ff0ff' : '#ff3fd0', name: pick ? 'Recogida' : 'Entrega' } : raceTarget?.() || null;
       const others = race.rival && race.state !== 'done' ? [{ x: race.rival.pose().x, z: race.rival.pose().z, color: '#ff3a3a' }] : [];
-      if (frames % 2 === 0) minimap.draw(p, -Math.PI / 2 - Math.atan2(fz, fx), racing ? raceTarget() : mt, GARAGE, now / 1000, others);
+      if (frames % 2 === 0) minimap.draw(p, -Math.PI / 2 - Math.atan2(fz, fx), racing ? raceTarget() : mt, GARAGE, now / 1000, others, dealers.map(D => ({ x: D.pos.x, z: D.pos.z, color: dealerOpen(D.d, save) ? '#' + D.d.color.toString(16).padStart(6, '0') : '#666' })));
     }
 
     model.cabin.visible = !firstPerson; cockpit.group.visible = firstPerson;
@@ -324,13 +363,32 @@ async function boot() {
   });
 
   // Para pruebas automáticas.
-  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, race, MEET, radio, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
+  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, race, MEET, radio, garage, save, GARAGE, openGarage, openDealer, dealers, giveXp, setFirstPerson: v => { firstPerson = v; } };
   window.__debug = () => {
     const p = car.body.translation();
     return { kmh: +(car.speed * 3.6).toFixed(1), gear: car.engine.gear, rpm: Math.round(car.engine.rpm), up: +car.upY().toFixed(3), x: +p.x.toFixed(1), z: +p.z.toFixed(1) };
   };
   const start = document.getElementById('start');
-  start.addEventListener('pointerdown', () => { audio.start(); radio.attach(audio.ctx); start.remove(); canvas.focus?.(); window.focus(); });
+  const begin = () => { audio.start(); radio.attach(audio.ctx); start.remove(); canvas.focus?.(); window.focus(); };
+  // Partida nueva: eliges uno de los 3 coches de inicio. (En pruebas automáticas solo con ?starter=1.)
+  const newGame = !isSaved && (!navigator.webdriver || /[?&]starter=1/.test(location.search));
+  if (newGame) {
+    start.innerHTML = `TOKYO DROP<small>Elige tu primer coche</small><div id="starters">${STARTERS.map((id, i) => `<button data-id="${id}"${i ? '' : ' class="on"'}><b>${CARS[id].name}</b><span>${CARS[id].info}</span></button>`).join('')}</div><small>← → / cruceta para elegir · Enter / (A) o toca</small>`;
+    let pick = 0;
+    const prev = { ...input.onPress };
+    const btns = [...start.querySelectorAll('#starters button')];
+    const mark = () => btns.forEach((b, i) => b.classList.toggle('on', i === pick));
+    const choose = id => {
+      Object.assign(save, defaultUpgrades(id), { car: id, carsOwned: [id], cars: {} });
+      applySave(save, false); car.reset();
+      Object.assign(input.onPress, { Enter: prev.Enter, ArrowLeft: prev.ArrowLeft, ArrowRight: prev.ArrowRight });
+      begin();
+    };
+    btns.forEach((b, i) => { b.onpointerdown = e => { e.stopPropagation(); pick = i; mark(); choose(b.dataset.id); }; });
+    input.onPress.ArrowLeft = () => { pick = (pick + 2) % 3; mark(); };
+    input.onPress.ArrowRight = () => { pick = (pick + 1) % 3; mark(); };
+    input.onPress.Enter = () => choose(STARTERS[pick]);
+  } else start.addEventListener('pointerdown', begin);
   window.__ready = true;
 }
 boot();

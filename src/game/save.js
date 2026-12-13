@@ -9,3 +9,5 @@ export function loadGame() {
 export function saveGame(data) {
   try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
 }
+// ¿Hay partida guardada? (para ofrecer el coche de inicio solo en partidas nuevas)
+export function hasSave() { try { return !!localStorage.getItem(KEY); } catch { return false; } }

@@ -26,7 +26,7 @@ export class Minimap {
 
   // p: posición del coche, heading: ángulo (rad) del frente del coche en el plano XZ, target: {x,z,color,name} o null.
   // target.path (opcional): puntos de la ruta (carreras) en vez de calcularla. others: [{x,z,color}] (rival).
-  draw(p, heading, target, garage, t, others = []) {
+  draw(p, heading, target, garage, t, others = [], places = []) {
     const c = this.ctx, S = this.size, k = this.scale;
     c.save(); c.clearRect(0, 0, S, S);
     c.beginPath(); c.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); c.clip();
@@ -49,6 +49,7 @@ export class Minimap {
       this.label.style.color = target.color;
     } else this.label.textContent = '';
     if (garage) { c.fillStyle = '#ff9a2a'; c.fillRect(garage.x - 5 / k, garage.z - 5 / k, 10 / k, 10 / k); }
+    for (const o of places) { c.fillStyle = o.color; c.strokeStyle = '#000'; c.lineWidth = 2 / k; c.beginPath(); c.moveTo(o.x, o.z - 7 / k); c.lineTo(o.x + 6 / k, o.z); c.lineTo(o.x, o.z + 7 / k); c.lineTo(o.x - 6 / k, o.z); c.closePath(); c.fill(); c.stroke(); }
     for (const o of others) { c.fillStyle = o.color; c.strokeStyle = '#000'; c.lineWidth = 2 / k; c.beginPath(); c.arc(o.x, o.z, 5 / k, 0, Math.PI * 2); c.fill(); c.stroke(); }
     c.restore();
     // Coche (siempre en el centro, apuntando arriba).

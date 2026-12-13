@@ -3,24 +3,24 @@
 
 // Coches: diferencias reales de física (peso, potencia, tracción, agarre).
 export const CARS = {
-  kaze: { name: 'Kaze RS', price: 0, mass: 1150, drive: 'RWD', grip: 1.0,
+  kaze: { name: 'Kaze RS', price: 120000, mass: 1150, drive: 'RWD', grip: 1.0,
     engine: { peakTorque: 230, peakRpm: 5000, redline: 7200 }, wheelX: 0.76, wheelRadius: 0.335, rim: 'five',
     info: 'Coupé ligero de propulsión trasera. Equilibrado y fácil de derrapar.' },
   tora: { name: 'Tora GT4', price: 180000, mass: 1480, drive: 'AWD', grip: 1.12,
     engine: { peakTorque: 330, peakRpm: 4600, redline: 7000 }, wheelX: 0.76, wheelRadius: 0.335, rim: 'mesh',
     info: 'Gran turismo pesado con tracción total. Mucho empuje y muy estable.' },
-  hoshi: { name: 'Hoshi SR', price: 90000, mass: 960, drive: 'FWD', grip: 0.95,
+  hoshi: { name: 'Hoshi SR', price: 60000, mass: 960, drive: 'FWD', grip: 0.95,
     engine: { peakTorque: 172, peakRpm: 6400, redline: 8200 }, rim: 'fan',
     info: 'Compacto muy ligero de tracción delantera. Gira rápido y estira mucho de vueltas.',
     wheelX: 0.705, wheelRadius: 0.298, wheelZ: [1.2025, -1.2025], half: { x: 0.84, z: 1.8 } },
   // Coches hechos sobre modelos 3D de Daniel Zhabotinsky (CC BY 4.0). Medidas de ruedas tomadas del modelo.
-  kuma: { name: 'Kuma 4x4', price: 140000, mass: 1650, drive: 'AWD', grip: 0.92,
+  kuma: { cargo: 2, name: 'Kuma 4x4', price: 140000, mass: 1650, drive: 'AWD', grip: 0.92,
     engine: { peakTorque: 340, peakRpm: 3200, redline: 5200 }, wheelX: 0.78, wheelRadius: 0.39, wheelZ: [1.3065, -1.3065], half: { x: 0.9, z: 2.1 }, rim: 'five',
     info: 'Todoterreno clásico de techo alto. Ruedas de campo, mucho par abajo y poca punta.' },
-  oni: { name: 'Oni Lifted', price: 220000, mass: 1950, drive: 'AWD', grip: 0.95,
+  oni: { cargo: 2, name: 'Oni Lifted', price: 220000, mass: 1950, drive: 'AWD', grip: 0.95,
     engine: { peakTorque: 480, peakRpm: 3400, redline: 5400 }, wheelX: 0.78, wheelRadius: 0.349, wheelZ: [1.4505, -1.4505], half: { x: 0.9, z: 2.25 }, rim: 'five',
     info: 'Pick-up elevada con V8 y barra de luces. Pesada, pero empuja como un camión.' },
-  mori: { name: 'Mori SUV', price: 110000, mass: 1420, drive: 'AWD', grip: 1.0,
+  mori: { cargo: 2, name: 'Mori SUV', price: 110000, mass: 1420, drive: 'AWD', grip: 1.0,
     engine: { peakTorque: 260, peakRpm: 4200, redline: 6300 }, wheelX: 0.718, wheelRadius: 0.3265, wheelZ: [1.337, -1.337], half: { x: 0.86, z: 1.95 }, rim: 'five',
     info: 'Todocamino urbano con tracción total. Cómodo, estable y fácil.' },
   raijin: { name: 'Raijin 69', price: 260000, mass: 1620, drive: 'RWD', grip: 0.97,
@@ -38,9 +38,9 @@ export const CARS = {
   tsubame: { name: 'Tsubame 86', price: 70000, mass: 980, drive: 'RWD', grip: 0.97,
     engine: { peakTorque: 150, peakRpm: 5800, redline: 7800 }, wheelX: 0.711, wheelRadius: 0.2855, wheelZ: [1.2293, -1.2293], half: { x: 0.82, z: 2.0 }, rim: 'five',
     info: 'Berlina japonesa de los 80 de propulsión trasera. Poca potencia, derrapes fáciles.' },
-  hako: { name: 'Hako Van', price: 60000, mass: 2050, drive: 'RWD', grip: 0.9,
+  hako: { cargo: 3, name: 'Hako Van', price: 65000, mass: 2050, drive: 'RWD', grip: 0.9,
     engine: { peakTorque: 330, peakRpm: 3000, redline: 5000 }, wheelX: 0.829, wheelRadius: 0.351, wheelZ: [1.5675, -1.5675], half: { x: 0.95, z: 2.3 }, rim: 'five',
-    info: 'Furgoneta grande de reparto. Lenta y pesada, pero cabe de todo.' },
+    info: 'Furgoneta grande de reparto. Lenta y pesada, pero lleva hasta 3 lotes: pedidos más grandes y mejor pagados.' },
 };
 export const CAR_IDS = ['kaze', 'tora', 'hoshi', 'tsubame', 'mori', 'kuma', 'oni', 'uma', 'ryusei', 'hinotori', 'raijin', 'hako'];
 export const DRIVE_NAMES = { RWD: 'Propulsión trasera', FWD: 'Tracción delantera', AWD: 'Tracción total' };

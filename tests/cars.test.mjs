@@ -39,7 +39,7 @@ ok.push(['partida antigua: coche Kaze y mejoras por defecto', s.car === 'kaze' &
 buyOrEquipTurbo(s, 1);
 ok.push(['sin dinero no compra el Tora', !buyOrSelectCar(s, 'tora').ok && s.car === 'kaze']);
 const h = buyOrSelectCar(s, 'hoshi');
-ok.push([`compra el Hoshi (−¥${h.spent}) y empieza sin mejoras`, h.ok && s.car === 'hoshi' && s.money === 120000 - 25000 - 90000 && s.turboLevel === 0 && s.rim === 'fan']);
+ok.push([`compra el Hoshi (−¥${h.spent}) y empieza sin mejoras`, h.ok && s.car === 'hoshi' && s.money === 120000 - 25000 - CARS.hoshi.price && s.turboLevel === 0 && s.rim === 'fan']);
 s.money = 50000;
 buyOrEquipExhaust(s, 2);
 ok.push(['escape E2 en el Hoshi: descuenta ¥35.000', s.exhaustLevel === 2 && s.money === 15000]);

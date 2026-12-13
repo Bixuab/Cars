@@ -10,12 +10,15 @@ export const LOAD_TIME = 2;     // segundos cargando/descargando
 export const OFFER_DELAY = 4;   // segundos hasta el siguiente mensaje
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// Pago según el tamaño del pedido (1, 2 o 3 lotes).
+export const SIZE_PAY = [1, 1.7, 2.4];
 
 export class MissionSystem {
   constructor(stops, rand = Math.random) {
     this.stops = stops; this.rand = rand;
     this.state = 'waiting'; this.timer = OFFER_DELAY;
     this.job = null; this.messages = []; this.money = 0;
+    this.cargo = 1;   // paquetes que caben en tu coche: los coches grandes reciben pedidos más grandes
   }
 
   pick(arr) { return arr[(this.rand() * arr.length) | 0]; }
@@ -27,9 +30,11 @@ export class MissionSystem {
     const far = this.stops.filter(s => dist(s, pickup) > 220);
     const drop = this.pick(far.length ? far : this.stops);
     const d = dist(pickup, drop);
+    const size = this.cargo > 1 ? 1 + ((this.rand() * this.cargo) | 0) : 1;
+    const product = this.pick(PRODUCTS);
     return {
-      contact: this.pick(CONTACTS), product: this.pick(PRODUCTS), pickup, drop,
-      pay: Math.round((6000 + d * 18) / 100) * 100,
+      contact: this.pick(CONTACTS), product: size > 1 ? `un pedido grande (${size} lotes) de ${product}` : product, pickup, drop, size,
+      pay: Math.round((6000 + d * 18) * SIZE_PAY[size - 1] / 100) * 100,
       parTime: Math.round(d / 11 * 1.4 + 25), // segundos para cobrar el extra
     };
   }

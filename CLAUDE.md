@@ -77,3 +77,8 @@ capó, luces y sitios de matrícula, y mide cabina/volante/suelo (`kitMeta`). F�
 Vista de piloto: interior real de cada modelo espejado (volante a la derecha, Japón) en `interior` (glbCar.js);
 el volante del modelo va en `cockpit.wheel` (useInterior) y gira; nuestras manos y palanca se colocan con `cockpit.layout`.
 Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".
+Progresión (`src/sim/progress.js`): partida nueva = eliges coche de inicio (Hoshi, Tsubame, Hako). XP por encargos
+(más si a tiempo) y carreras; nivel en pantalla. 4 concesionarios en el mapa (rombos en el minimapa), se abren por nivel:
+Shitamachi Motors (1, japoneses), Yama 4x4 & Vans (3), Neon Sport (5, Kaze/Tora), Route 246 Imports (7, americanos).
+Te paras 1,5 s en su círculo; el garaje naranja solo muestra tus coches y mejoras. `cargo` en parts.js: la furgoneta
+lleva 3 lotes (pedidos más grandes y mejor pagados), SUV/4x4/pick-up 2.

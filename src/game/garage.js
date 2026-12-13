@@ -26,6 +26,7 @@ export const TABS = [
 function upgradesOf(save, id) { return id === save.car ? save : (save.cars?.[id] || defaultUpgrades(id)); }
 
 export class Garage {
+  tabs = TABS;
   constructor(renderer, size) {
     this.active = false; this.sel = 0; this.tab = 0; this.hood = 0; this.t = 0; this.yaw = -0.7; this.pitch = 0.78; this.dist = 3.4;
     const scene = this.scene = new THREE.Scene();
@@ -63,6 +64,14 @@ export class Garage {
     this.engine.group.position.set(0, this.car.design.engineY || 0, this.car.design.engineZ || 0);
     this.engine.setTurbo(opts.turbo || 0);
     this.car.root.add(this.engine.group);
+    // Que el motor no asome por delante (morros cortos, como la furgoneta): se mete hasta 25 cm dentro del frontal.
+    if (!this.car.pending) {
+      this.car.root.updateMatrixWorld(true);
+      const body = new THREE.Box3(), eng = new THREE.Box3().setFromObject(this.engine.group);
+      this.car.root.traverse(o => { if (o.isMesh && !this.engine.group.getObjectById(o.id) && o.visible) body.expandByObject(o); });
+      const over = eng.max.z - (body.max.z - 0.25);
+      if (over > 0) this.engine.group.position.z -= over;
+    }
     this.cockpit.setDesign(this.car.design, opts.trim || 'negro', this.car.steer);
     this.cockpit.group.visible = false;
     this.car.root.add(this.cockpit.group);
@@ -125,8 +134,12 @@ export class Garage {
   }
 
   // perfFn(carId, turbo, exhaust) -> { hp, t100 } (medido con la física real, con caché).
-  open(save, perfFn, onChange) {
+  // dealer (opcional): concesionario { name, cars } -> solo la pestaña Coche con sus coches a la venta.
+  // Sin dealer es tu garaje: todas las pestañas y, en Coche, solo los coches que tienes.
+  open(save, perfFn, onChange, dealer = null) {
     this.save = normalizeSave(save); this.perfFn = perfFn; this.onChange = onChange;
+    this.dealer = dealer; this.tabs = dealer ? TABS.slice(0, 1) : TABS;
+    const h = this.ui.querySelector('h2'); if (h) h.textContent = dealer ? dealer.name.toUpperCase() : 'GARAJE';
     this.active = true; this.hood = 0; this.msg = '';
     this.setTab(0);
     this.ui.hidden = false; document.body.classList.add('in-garage');
@@ -135,24 +148,24 @@ export class Garage {
 
   // Lista de la pestaña actual: { key, name, info, tag }.
   items() {
-    const s = this.save, T = TABS[this.tab].id;
+    const s = this.save, T = this.tabs[this.tab].id;
     const tag = (owned, mounted, price) => mounted ? 'Montado' : owned ? 'Comprado' : yen(price);
-    if (T === 'car') return CAR_IDS.map(id => ({ key: id, name: CARS[id].name, info: CARS[id].info, tag: s.car === id ? 'Tu coche' : s.carsOwned.includes(id) ? 'En propiedad' : yen(CARS[id].price) }));
+    if (T === 'car') return (this.dealer ? this.dealer.cars : CAR_IDS.filter(id => s.carsOwned.includes(id))).map(id => ({ key: id, name: CARS[id].name, info: CARS[id].info, tag: s.car === id ? 'Tu coche' : s.carsOwned.includes(id) ? 'En propiedad' : yen(CARS[id].price) }));
     if (T === 'turbo') return [0, 1, 2, 3].map(l => ({ key: l, name: turboName(l), info: TURBO_INFO[l], tag: tag(s.turbosOwned.includes(l), s.turboLevel === l, TURBO_PRICES[l]) }));
     if (T === 'exhaust') return EXHAUSTS.map((e, l) => ({ key: l, name: e.name, info: e.info, tag: tag(s.exhaustsOwned.includes(l), s.exhaustLevel === l, e.price) }));
     if (T === 'rims') return RIM_IDS.map(id => ({ key: id, name: RIMS[id].name, info: id === CARS[s.car].rim ? 'Llantas de serie de este coche.' : 'Llantas de aleación ligera.', tag: tag(s.rimsOwned.includes(id), s.rim === id, id === CARS[s.car].rim ? 0 : RIMS[id].price) }));
     return TRIM_IDS.map(id => ({ key: id, name: TRIMS[id].name, info: 'Asientos, salpicadero y costuras.', tag: tag(s.trimsOwned.includes(id), s.trim === id, TRIMS[id].price) }));
   }
   current() {
-    const s = this.save, T = TABS[this.tab].id;
+    const s = this.save, T = this.tabs[this.tab].id;
     return { car: s.car, turbo: s.turboLevel, exhaust: s.exhaustLevel, rims: s.rim, trim: s.trim }[T];
   }
 
   setTab(i) {
-    this.tab = (i + TABS.length) % TABS.length;
+    this.tab = (i + this.tabs.length) % this.tabs.length;
     const list = this.items();
     this.sel = Math.max(0, list.findIndex(it => it.key === this.current()));
-    this.view = TABS[this.tab].view; this.msg = '';
+    this.view = this.tabs[this.tab].view; this.msg = '';
     this.yaw = { car: -0.7, engine: -0.7, rear: 2.6, wheel: 1.1, interior: 0 }[this.view];
     this.pitch = { car: 0.3, engine: 0.78, rear: 0.25, wheel: 0.12, interior: 0.2 }[this.view];
     this.preview();
@@ -161,7 +174,7 @@ export class Garage {
 
   // Muestra en el coche lo seleccionado (sin comprar).
   preview() {
-    const T = TABS[this.tab].id, key = this.items()[this.sel]?.key, s = this.save;
+    const T = this.tabs[this.tab].id, key = this.items()[this.sel]?.key, s = this.save;
     if (T === 'car') this.setCar(key, this.carOpts(key));
     else {
       const over = T === 'turbo' ? { turbo: key } : T === 'exhaust' ? { exhaust: key } : T === 'rims' ? { rim: key } : T === 'trim' ? { trim: key } : {};
@@ -180,7 +193,7 @@ export class Garage {
 
   // Color de llanta (pestaña Llantas): gratis.
   color(d) {
-    if (!this.active || TABS[this.tab].id !== 'rims') return;
+    if (!this.active || this.tabs[this.tab].id !== 'rims') return;
     const s = this.save, i = RIM_COLORS.findIndex(c => c.hex === s.rimColor);
     const next = RIM_COLORS[(i + d + RIM_COLORS.length) % RIM_COLORS.length];
     setRimColor(s, next.hex); this.msg = `Color de llanta: ${next.name}. Partida guardada.`;
@@ -188,7 +201,7 @@ export class Garage {
   }
 
   confirm() {
-    const T = TABS[this.tab].id, it = this.items()[this.sel], s = this.save;
+    const T = this.tabs[this.tab].id, it = this.items()[this.sel], s = this.save;
     const fn = { car: buyOrSelectCar, turbo: buyOrEquipTurbo, exhaust: buyOrEquipExhaust, rims: buyOrEquipRim, trim: buyOrEquipTrim }[T];
     // Las llantas de serie de cada coche son gratis.
     if (T === 'rims' && it.key === CARS[s.car].rim && !s.rimsOwned.includes(it.key)) s.rimsOwned.push(it.key);
@@ -200,7 +213,7 @@ export class Garage {
   }
 
   statsHtml() {
-    const s = this.save, T = TABS[this.tab].id, key = this.items()[this.sel]?.key;
+    const s = this.save, T = this.tabs[this.tab].id, key = this.items()[this.sel]?.key;
     const cls = (a, b, lowerBetter) => (lowerBetter ? b < a : b > a) ? 'up' : (lowerBetter ? b > a : b < a) ? 'down' : '';
     if (!this.perfFn) return '';
     const now = this.perfFn(s.car, s.turboLevel, s.exhaustLevel);
@@ -220,20 +233,20 @@ export class Garage {
 
   refresh() {
     const s = this.save;
-    document.getElementById('gTabs').innerHTML = TABS.map((t, i) => `<button class="gTab${i === this.tab ? ' on' : ''}" data-t="${i}">${t.name}</button>`).join('');
+    document.getElementById('gTabs').innerHTML = this.tabs.map((t, i) => `<button class="gTab${i === this.tab ? ' on' : ''}" data-t="${i}">${t.name}</button>`).join('');
     document.querySelectorAll('.gTab').forEach(el => { el.onclick = () => this.setTab(+el.dataset.t); });
     document.getElementById('gMoney').textContent = yen(s.money);
     const list = this.items();
     document.getElementById('gList').innerHTML = list.map((it, i) => `<div class="gItem${i === this.sel ? ' sel' : ''}" data-i="${i}"><b>${esc(it.name)}</b><span>${esc(it.tag)}</span><p>${esc(it.info)}</p></div>`).join('');
     document.querySelector('#gList .gItem.sel')?.scrollIntoView({ block: 'nearest' });   // la lista de coches es larga
     document.querySelectorAll('.gItem').forEach(el => { el.onclick = () => { this.sel = +el.dataset.i; this.msg = ''; this.preview(); }; });
-    const rims = TABS[this.tab].id === 'rims';
+    const rims = this.tabs[this.tab].id === 'rims';
     document.getElementById('gColors').innerHTML = rims ? '<div class="gLabel">Color (gratis):</div>' + RIM_COLORS.map((c, i) => `<button class="gSw${(s.rimColor ?? -1) === c.hex ? ' on' : ''}" data-c="${i}" title="${c.name}" style="background:#${c.hex.toString(16).padStart(6, '0')}"></button>`).join('') : '';
     document.querySelectorAll('.gSw').forEach(el => { el.onclick = () => { setRimColor(s, RIM_COLORS[+el.dataset.c].hex); this.msg = `Color de llanta: ${RIM_COLORS[+el.dataset.c].name}. Partida guardada.`; this.onChange?.(s); this.preview(); }; });
     document.getElementById('gStats').innerHTML = this.statsHtml();
     const it = list[this.sel], b = document.getElementById('gBuy');
     const mounted = it.tag === 'Montado' || it.tag === 'Tu coche';
-    b.textContent = mounted ? (TABS[this.tab].id === 'car' ? 'Es tu coche' : 'Montado') : /^¥/.test(it.tag) && it.tag !== '¥0' ? `Comprar ${it.tag}` : TABS[this.tab].id === 'car' ? 'Conducir este' : 'Montar (gratis)';
+    b.textContent = mounted ? (this.tabs[this.tab].id === 'car' ? 'Es tu coche' : 'Montado') : /^¥/.test(it.tag) && it.tag !== '¥0' ? `Comprar ${it.tag}` : this.tabs[this.tab].id === 'car' ? 'Conducir este' : 'Montar (gratis)';
     b.disabled = mounted;
     document.getElementById('gMsg').textContent = this.msg || '';
   }
