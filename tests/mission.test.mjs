@@ -1,0 +1,28 @@
+// Prueba del encargo completo sin navegador.
+import { MissionSystem } from '../src/sim/mission.js';
+const stops = []; for (let x = -200; x <= 200; x += 50) for (let z = -200; z <= 200; z += 50) stops.push({ x, z });
+let seed = 1; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const m = new MissionSystem(stops, rand);
+const ok = []; let car = { x: 0, z: 0 };
+const tick = (sec, kmh = 0) => { const ev = []; for (let i = 0; i < sec * 60; i++) ev.push(...m.update(1 / 60, car, kmh)); return ev; };
+let ev = tick(5);
+ok.push(['llega el mensaje del contacto', m.state === 'offer' && ev.includes('message') && m.messages.length === 2]);
+console.log(m.messages.map(x => `${x.from}: ${x.text}`).join('\n'));
+ok.push(['no avanza sin aceptar', tick(3) && m.state === 'offer']);
+m.accept();
+ok.push(['aceptar marca la recogida', m.state === 'toPickup' && m.target === m.job.pickup]);
+car = { ...m.job.pickup }; tick(1, 30);
+ok.push(['pasar rápido por la zona no carga', m.state === 'toPickup']);
+tick(1); car = { x: car.x + 50, z: car.z }; tick(0.2);
+ok.push(['salir de la zona cancela la carga', m.state === 'toPickup']);
+car = { ...m.job.pickup }; ev = tick(2.5);
+ok.push(['parado en la zona: recoge', m.state === 'toDrop' && ev.includes('picked')]);
+car = { ...m.job.drop }; ev = tick(2.5);
+const j = m.job;
+console.log(`pago ${j.pay}, cobrado ${j.paid}, tiempo ${j.clock.toFixed(1)}/${j.parTime}s`);
+ok.push(['entrega y cobra (con extra por rapidez)', ev.includes('paid') && m.money === j.paid && j.paid > j.pay]);
+ok.push(['vuelve a esperar otro encargo', m.state === 'waiting']);
+tick(10);
+ok.push(['llega un segundo encargo', m.state === 'offer' && m.job !== j]);
+for (const [n, b] of ok) console.log(b ? 'OK  ' : 'FALLA', n);
+process.exit(ok.every(o => o[1]) ? 0 : 1);

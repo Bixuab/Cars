@@ -1,0 +1,42 @@
+# Tokyo Drop
+
+Juego de conducción en Tokio de noche. Web: Three.js + Rapier (física) + Vite.
+Estilo: 3D low-poly con pixelado (render a baja resolución, ampliado sin suavizar), neones.
+Destino final: **Steam** (PC). Se empaquetará como app de escritorio (Electron o Tauri + Steamworks)
+cuando el juego esté maduro. Por eso: soporte de mando obligatorio (Gamepad API, Xbox/PS/Steam Deck),
+guardado detrás de `src/game/save.js` (pasará a archivo + Steam Cloud), nada que dependa del navegador web.
+
+## Comandos
+- `npm run dev` – servidor de desarrollo
+- `npm run build` – compila a `dist/`
+- `npm run preview` – sirve la compilación
+- `npm test` – pruebas de física y encargos (Node)
+- Pruebas en navegador (con `npm run preview` en marcha): `node tests/browser.cjs`, `tests/shift.cjs`, `tests/city.cjs`, `tests/mission.cjs`, `tests/garage.cjs` (necesitan `NODE_PATH=$(npm root -g)` para Playwright)
+
+## Controles
+Teclado: W/S gas/freno, A/D girar, Espacio freno de mano, C cámara, R recolocar, M auto/manual, E/Q marchas, Enter aceptar encargo, F FPS.
+Mando: RT gas, LT freno, stick izq. dirección, B freno de mano, A aceptar, RB/LB marchas, Y cámara, X recolocar, View auto/manual.
+
+## Reglas del proyecto
+- Hablar al usuario en español, corto (lee desde el móvil).
+- Coches con nombres inventados; sin logos ni diseños copiados.
+- Modelos provisionales primero; para finales, dar opciones con precio y licencia, no comprar.
+- Compilar y probar cada punto antes del siguiente; no afirmar que funciona sin comprobarlo.
+- Commit al terminar cada punto; captura en `/progreso` y resumen (funciona / no / siguiente).
+- No instalar ni descargar nada sin permiso. No tocar nada fuera de esta carpeta.
+
+## Fase 1
+1. Proyecto base, git, .gitignore, LFS
+2. Coche con física de vehículo, cámara 1ª persona, volante y cuentakilómetros
+2b. Cambio manual/automático con animación de la mano y sonido
+3. Calles de Tokio de noche, neones, asfalto con reflejos
+4. Encargo: contacto escribe, recoger producto ficticio, entregar, cobrar
+5. Garaje: ver motor, turbo 3 niveles con precio, cambia pieza y aceleración, descuenta dinero, guarda partida
+
+## Después (no aún)
+Escape, llantas, tapicería, 3 coches iniciales, carreras con apuesta, radio con MP3 del usuario.
+
+## Estado
+Fase 1 completa (puntos 1-5). Garaje: zona naranja a 30 m de la salida; se entra parándose 1,5 s.
+Precios turbo: S1 ¥25.000, S2 ¥60.000, S3 ¥120.000 (`src/sim/shop.js`).
+Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".

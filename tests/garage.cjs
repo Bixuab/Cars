@@ -1,0 +1,48 @@
+// Garaje en navegador: entrar, ver motor, comprar turbos, dinero, guardado, aceleración. node tests/garage.cjs url carpeta
+const { chromium } = require('playwright');
+(async () => {
+  const [url = 'http://localhost:4173', out = '/tmp'] = process.argv.slice(2);
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const ok = [], ev = s => p.evaluate(s);
+  await p.goto(url); await p.waitForFunction('window.__ready === true');
+  await ev(`localStorage.setItem('tokyodrop.save.v1', JSON.stringify({ money: 100000, jobsDone: 3, turboLevel: 0, turbosOwned: [0] }))`);
+  await p.reload(); await p.waitForFunction('window.__ready === true'); await p.mouse.click(640, 360);
+  // Conducir hasta la zona del garaje (30 m delante) y pararse.
+  await ev('__game.input.override = { throttle: 1 }');
+  await p.waitForFunction('__game.car.body.translation().z > __game.GARAGE.z - 12', null, { timeout: 15000 });
+  await ev('__game.input.override = { brake: 1 }');
+  await p.waitForFunction('Math.abs(__game.car.speed) < 0.5', null, { timeout: 10000 });
+  await ev('__game.input.override = {}'); await p.waitForTimeout(300);
+  const d = await ev('Math.hypot(__game.car.body.translation().x - __game.GARAGE.x, __game.car.body.translation().z - __game.GARAGE.z)');
+  await p.screenshot({ path: `${out}/05-zona-garaje.png` });
+  await p.waitForFunction('__game.garage.active', null, { timeout: 5000 }).catch(() => {});
+  ok.push([`entra al garaje parándose en la zona (a ${d.toFixed(1)} m)`, await ev('__game.garage.active')]);
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: `${out}/05-garaje-motor-serie.png` });
+  const save = () => ev("JSON.parse(localStorage.getItem('tokyodrop.save.v1'))");
+  const key = async (k, n = 1) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k); await p.waitForTimeout(150); } };
+  await key('ArrowDown', 2); await key('Enter'); await p.waitForTimeout(300);
+  let s = await save();
+  ok.push([`compra Turbo S2: ¥100.000 → ¥${s.money}, montado nivel ${s.turboLevel}`, s.money === 40000 && s.turboLevel === 2]);
+  await p.waitForTimeout(600);
+  await p.screenshot({ path: `${out}/05-garaje-turbo-s2.png` });
+  await key('ArrowUp'); await key('Enter'); s = await save();
+  ok.push([`compra Turbo S1: queda ¥${s.money}`, s.money === 15000 && s.turboLevel === 1]);
+  await key('ArrowDown', 2); await key('Enter');
+  const msg = await ev("document.getElementById('gMsg').textContent"); s = await save();
+  ok.push([`sin dinero no compra S3 ("${msg}")`, s.money === 15000 && s.turboLevel === 1]);
+  await p.waitForTimeout(600);
+  await p.screenshot({ path: `${out}/05-garaje-turbo-s3-sin-dinero.png` });
+  await key('ArrowUp'); await key('Enter'); s = await save();
+  ok.push(['volver a montar S2 (ya comprado) es gratis', s.money === 15000 && s.turboLevel === 2]);
+  console.log('stats:', await ev("document.getElementById('gStats').innerText.replace(/\\n/g,' | ')"));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  ok.push(['sale del garaje con el turbo S2 montado en el coche', !(await ev('__game.garage.active')) && await ev('__game.car.engine.turboLevel') === 2]);
+  await p.reload(); await p.waitForFunction('window.__ready === true');
+  ok.push(['tras recargar sigue S2 y el dinero', await ev('__game.car.engine.turboLevel') === 2 && await ev('__game.missions.money') === 15000]);
+  for (const [n, v] of ok) console.log(v ? 'OK  ' : 'FALLA', n);
+  console.log('ERRORES:', errs.length ? errs.join(' | ') : 'ninguno');
+  await b.close();
+})();
