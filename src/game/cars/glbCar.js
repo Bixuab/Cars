@@ -115,7 +115,7 @@ export function buildKitBody(key, color, env) {
   exterior.updateMatrixWorld(true);
   const M = commonMats(env);
   let paint = null, tail = null, headTex = null;
-  const wheelMeshes = {}, meshes = [];
+  const wheelMeshes = {}, meshes = [], steerMeshes = [];
   model.traverse(o => { if (o.isMesh) meshes.push(o); });
   const keepFP = /^(Hood|Bumper_?Front|Headlight|Whe)/i;
   for (const o of meshes) {
@@ -138,7 +138,8 @@ export function buildKitBody(key, color, env) {
       o.material = headTex;
     } else { o.material = o.material.clone(); o.material.envMap = env; o.material.envMapIntensity = 0.5; }
     if (/^Hood/i.test(part)) hood.userData.parts = (hood.userData.parts || []).concat(o);
-    else if (/Interior|Steering|doorcard/i.test(part) || !keepFP.test(part)) cabin.attach(o);
+    else if (/^Steering/i.test(part)) steerMeshes.push(o);
+    else if (/Interior|doorcard/i.test(part)) cabin.attach(o);   // interior: se espeja (volante a la derecha)
   }
   // Capó: gira sobre su borde trasero.
   if (hood.userData.parts) {
@@ -161,9 +162,11 @@ export function buildKitBody(key, color, env) {
   const box = meta.all.clone();
   exterior.updateMatrixWorld(true);
   const flat = new THREE.Group(); exterior.add(flat);
+  const steer = extractSteer(steerMeshes, exterior);
   mergeInto(shift, flat); mergeInto(cabin, cabin); mergeInto(hood, hood);
   exterior.remove(shift);
-  return { exterior, cabin, hood, wheels, meta, box, mats: { paint, glass: M.glass, head: M.head, tail }, headMat: headTex || M.head, tailMat: tail || M.tail };
+  cabin.scale.x = -1;   // Japón: volante a la derecha (los modelos vienen con volante a la izquierda)
+  return { exterior, interior: cabin, cabin: new THREE.Group(), steer, hood, wheels, meta, box, mats: { paint, glass: M.glass, head: M.head, tail }, headMat: headTex || M.head, tailMat: tail || M.tail };
 }
 
 // Construye la carrocería. place = { s: escala, y: suelo, z: desplazamiento }.
@@ -194,7 +197,7 @@ export function buildGlbBody(key, color, env, place) {
   const hide = /^(tire-low|wheel-full|brake-disc|brake-caliper)/;
   const keepFP = /^(hood|side-fender|front-bumper|front-grille|headlight|rearview-mirror|wiper)/;
   const inCabin = /^(steering-wheel|dashboard|seat-|interior-|Plane$)/;
-  const meshes = [];
+  const meshes = [], steerMeshes = [];
   model.traverse(o => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
     const part = o.parent.name, mn = o.material.name;
@@ -222,7 +225,8 @@ export function buildGlbBody(key, color, env, place) {
     if (/^headlight-drl/.test(part)) o.material = head;   // aro de luz diurna
     // En la vista de piloto se ve nuestra cabina (cockpit.js): se ocultan interior, techo, puertas y cristales del modelo;
     // quedan el capó, las aletas, el frontal y los retrovisores.
-    if (inCabin.test(part) || mn === 'interior' || mn === 'media' || !keepFP.test(part)) cabin.attach(o);
+    if (/^steering-wheel/.test(part)) steerMeshes.push(o);
+    else if (inCabin.test(part) || mn === 'interior' || mn === 'media') cabin.attach(o);   // interior: se espeja
   }
   // Capó: gira sobre su borde trasero.
   const hoodMesh = byNode.hood?.[0];
@@ -238,9 +242,11 @@ export function buildGlbBody(key, color, env, place) {
   // Une las piezas que comparten material (de ~90 mallas a ~20): menos llamadas de dibujo.
   exterior.updateMatrixWorld(true);
   const flat = new THREE.Group(); exterior.add(flat);
+  const steer = extractSteer(steerMeshes, exterior);
   mergeInto(model, flat); mergeInto(cabin, cabin); mergeInto(hood, hood);
   exterior.remove(model);
-  return { exterior, cabin, hood, model, byNode, box, mats: { paint, glass, head, tail }, headMat: head, tailMat: tail };
+  cabin.scale.x = -1;   // volante a la derecha
+  return { exterior, interior: cabin, cabin: new THREE.Group(), steer, hood, model, byNode, box, mats: { paint, glass, head, tail }, headMat: head, tailMat: tail };
 }
 
 // ---------- Cambios sobre la base (para derivar otros coches) ----------
@@ -311,4 +317,27 @@ function mergeInto(src, dst) {
     const g = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
     if (g) dst.add(new THREE.Mesh(g, mat));
   }
+}
+
+// Volante del modelo, espejado al lado derecho y expresado en un marco propio: centro en el eje del volante,
+// z local a lo largo de la columna (gira con rotation.z). Lo usa la cabina (cockpit.useInterior).
+const STEER_TILT = 0.38;
+function extractSteer(list, exterior) {
+  if (!list.length) return null;
+  exterior.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(exterior.matrixWorld).invert(), mirror = new THREE.Matrix4().makeScale(-1, 1, 1);
+  const geos = list.map(o => {
+    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)).applyMatrix4(mirror);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+    o.parent?.remove(o);
+    return { g, mat: o.material };
+  });
+  const box = new THREE.Box3(); for (const { g } of geos) { g.computeBoundingBox(); box.union(g.boundingBox); }
+  const pos = box.getCenter(new THREE.Vector3());
+  const rot = new THREE.Euler(-STEER_TILT, Math.PI, 0, 'YXZ');
+  const frame = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(rot), new THREE.Vector3(1, 1, 1)).invert();
+  const meshes = geos.map(({ g, mat }) => new THREE.Mesh(g.applyMatrix4(frame), mat));
+  const sz = box.getSize(new THREE.Vector3());
+  return { meshes, pos, rot, radius: Math.max(sz.x, sz.y * 1.05) / 2 - 0.01 };
 }

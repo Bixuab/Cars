@@ -62,11 +62,12 @@ async function boot() {
   let model = buildCar(save0.car, carOpts(save0));
   scene.add(model.root);
   const cockpit = buildCockpit(model.design, save0.trim);
+  cockpit.setDesign(model.design, save0.trim, model.steer);
   model.root.add(cockpit.group);
   // Cambia el modelo visible (el garaje lo usa al elegir coche).
   const swapCar = (id, opts) => {
     scene.remove(model.root); model.root.remove(cockpit.group);
-    model = buildCar(id, opts); scene.add(model.root); model.root.add(cockpit.group); cockpit.setDesign(model.design, opts?.trim);
+    model = buildCar(id, opts); scene.add(model.root); model.root.add(cockpit.group); cockpit.setDesign(model.design, opts?.trim, model.steer);
     const m = model;
     m.pending?.then(() => { if (model === m) swapCar(id, opts); });   // modelo aún descargándose
   };

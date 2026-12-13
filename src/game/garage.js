@@ -63,7 +63,7 @@ export class Garage {
     this.engine.group.position.set(0, this.car.design.engineY || 0, this.car.design.engineZ || 0);
     this.engine.setTurbo(opts.turbo || 0);
     this.car.root.add(this.engine.group);
-    this.cockpit.setDesign(this.car.design, opts.trim || 'negro');
+    this.cockpit.setDesign(this.car.design, opts.trim || 'negro', this.car.steer);
     this.cockpit.group.visible = false;
     this.car.root.add(this.cockpit.group);
     // Lámpara de taller colgada sobre el vano motor.

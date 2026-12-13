@@ -395,7 +395,7 @@ function buildGlbCar(d, opts) {
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
   shadow.position.set(0, -0.565, (b.max.z + b.min.z) / 2); shadow.renderOrder = 1; root.add(shadow);
   const setHood = open => { body.hood.rotation.x = -open * 1.0; };
-  return { root, exterior, cabin, wheels, tailLight: { material: body.tailMat }, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: head, paint: body.mats, rimMats, parts: body.byNode };
+  return { root, exterior, cabin, steer: body.steer, interior: body.interior, wheels, tailLight: { material: body.tailMat }, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: head, paint: body.mats, rimMats, parts: body.byNode };
 }
 
 // Mientras se descarga el modelo: coche vacío con la misma forma de datos; pending avisa cuando ya se puede construir.
@@ -418,7 +418,7 @@ function buildKitCar(d, opts) {
     const st = meta.steer.getCenter(new THREE.Vector3()), ws = meta.ws, side = meta.side.isEmpty() ? ws : meta.side;
     const dy = st.y - 0.13, dz = st.z - 0.1;
     Object.assign(d, {
-      groundY: meta.ground, cockpitY: dy, cockpitZ: dz, eyeY: 0.5,
+      groundY: meta.ground, cockpitY: dy, cockpitZ: dz, eyeY: 0.46,
       cabin: { wsBase: [ws.max.z - dz, ws.min.y - dy], wsTop: [ws.min.z - dz, ws.max.y - dy], roofEnd: [ws.min.z - 0.8 - dz, meta.all.max.y - 0.04 - dy],
         rear: [meta.all.min.z + 0.5 - dz, meta.all.max.y - 0.3 - dy], baseW: Math.min(1.5, ws.max.x - ws.min.x), tumble: 0.25, bPillar: ws.min.z - 0.6 - dz },
       belt: [[ws.max.z, side.min.y - dy], [ws.min.z - 1, side.min.y - dy]],
@@ -483,5 +483,5 @@ function buildKitCar(d, opts) {
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
   shadow.position.set(0, meta.ground + 0.015, (b.max.z + b.min.z) / 2); shadow.renderOrder = 1; root.add(shadow);
   const setHood = open => { body.hood.rotation.x = -open * 1.0; };
-  return { root, exterior, cabin, wheels, tailLight: { material: body.tailMat }, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: body.headMat, paint: body.mats, rimMats };
+  return { root, exterior, cabin, steer: body.steer, interior: body.interior, wheels, tailLight: { material: body.tailMat }, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: body.headMat, paint: body.mats, rimMats };
 }

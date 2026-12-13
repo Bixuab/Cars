@@ -106,6 +106,7 @@ export function buildCockpit(design = null, trimId = 'negro') {
   const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.01, 24).rotateX(Math.PI / 2), mat(0x2a2c32, { metalness: 0.6, roughness: 0.3 })); horn.position.z = -0.048; wheelSpin.add(horn);
   const mark = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.05), mat(0xffd040, { roughness: 0.5 })); mark.position.y = WHEEL_R; wheelSpin.add(mark);
 
+  const ownWheel = [...wheelSpin.children];   // volante propio (se oculta con el interior real del modelo)
   // ---------- Cuadro retroiluminado ----------
   const canvas = document.createElement('canvas'); canvas.width = GW; canvas.height = GH;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -128,11 +129,12 @@ export function buildCockpit(design = null, trimId = 'negro') {
   drawRadio('RADIO OFF');
 
   // ---------- Carcasa interior según coche y tapicería ----------
-  function setDesign(d, trimKey = trimId) {
+  function setDesign(d, trimKey = trimId, steer = null) {
     trimId = trimKey;
     const trim = TRIMS[trimKey] || TRIMS.negro;
     shell.clear();
     g.position.set(0, d?.cockpitY || 0, d?.cockpitZ || 0);   // coches con el volante en otro sitio (furgoneta...)
+    useInterior(steer);
     const C = d?.cabin || { wsBase: [0.95, 0.3], wsTop: [0.1, 0.76], roofEnd: [-0.7, 0.76], baseW: 1.5, tumble: 0.24 };
     const belt = d?.belt?.[0]?.[1] ?? 0.31;
     const gHalf = y => C.baseW / 2 * (1 - C.tumble * Math.max(0, (y - C.wsBase[1]) / (C.wsTop[1] - C.wsBase[1])));
@@ -202,6 +204,27 @@ export function buildCockpit(design = null, trimId = 'negro') {
     // Palancas de intermitentes y limpia.
     for (const s of [1, -1]) { const st = beam([DRIVER_X + s * 0.05, WHEEL_POS.y - 0.02, WHEEL_POS.z + 0.1], [DRIVER_X + s * 0.15, WHEEL_POS.y, WHEEL_POS.z + 0.07], 0.007, black, 6); void st; }
   }
+  // Interior real del modelo 3D: se oculta nuestra carcasa, cuadro y volante; el volante del modelo gira en wheelSpin
+  // y las manos y la palanca se colocan sobre él (layout lo usa driver.js).
+  const layout = { lever: new THREE.Vector3(0.03, 0.15, 0), gripR: WHEEL_R };
+  let modelSteer = [];
+  function useInterior(st) {
+    const real = !!st;
+    shell.visible = gauge.visible = lens.visible = radioScreen.visible = !real;
+    ownWheel.forEach(m => { m.visible = !real; });
+    modelSteer.forEach(m => wheelSpin.remove(m)); modelSteer = [];
+    if (real) {
+      wheel.position.copy(st.pos).sub(g.position); wheel.rotation.copy(st.rot);
+      st.meshes.forEach(m => { wheelSpin.add(m); modelSteer.push(m); });
+      layout.lever.set(0.0, wheel.position.y - 0.27, wheel.position.z - 0.12); layout.gripR = st.radius;
+      amb.position.set(DRIVER_X + 0.3, wheel.position.y + 0.12, wheel.position.z - 0.45); amb.intensity = 1.3;   // luz suave, lejos del techo
+      amb2.position.set(-DRIVER_X, wheel.position.y + 0.05, wheel.position.z - 0.5); amb2.intensity = 0.6;
+    } else {
+      wheel.position.copy(WHEEL_POS); wheel.rotation.set(-0.38, Math.PI, 0, 'YXZ');
+      layout.lever.set(0.03, 0.15, 0); layout.gripR = WHEEL_R;
+      amb.position.set(DRIVER_X + 0.25, 0.72, -0.1); amb.intensity = 2.6; amb2.position.set(-DRIVER_X, 0.6, -0.2); amb2.intensity = 1.2;
+    }
+  }
   setDesign(design, trimId);
 
   const ctx = canvas.getContext('2d');
@@ -213,5 +236,5 @@ export function buildCockpit(design = null, trimId = 'negro') {
     drawCluster(ctx, kmh, rpm, gear, redline, boost, t);
     tex.needsUpdate = true;
   }
-  return { group: g, wheel: wheelSpin, drawGauge, drawRadio, setDesign, get trim() { return trimId; } };
+  return { group: g, wheel: wheelSpin, drawGauge, drawRadio, setDesign, layout, get trim() { return trimId; } };
 }

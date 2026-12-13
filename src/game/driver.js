@@ -29,6 +29,7 @@ export class Driver {
     boot.position.y = 0.025; this.lever.add(boot);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 8, 24).rotateX(Math.PI / 2), chrome);
     ring.position.set(0.03, 0.15, 0.0); g.add(ring);
+    this.ring = ring;
 
     // Brazos: hombro -> codo -> mano. Mono de piloto y guantes, formas redondeadas.
     const sleeve = mat(0x24203a, { roughness: 0.85 }), glove = mat(0x1a1a1e, { roughness: 0.55 }), cuff = mat(0x3a3448, { roughness: 0.7 });
@@ -77,7 +78,11 @@ export class Driver {
       else { this.anim = null; this.setLever(...GATE[gear]); }
     } else this.setLever(...(GATE[gear] || [0, 0]));
 
-    const g = this.cockpit.group, wheel = this.cockpit.wheel;
+    const g = this.cockpit.group, wheel = this.cockpit.wheel, L = this.cockpit.layout;
+    if (L) {   // palanca y agarre según el interior del coche
+      this.lever.position.copy(L.lever); this.ring.position.copy(L.lever);
+      for (const arm of this.arms) arm.grip.set(-arm.side * L.gripR, 0, 0);
+    }
     g.updateMatrixWorld(true);
     for (const arm of this.arms) {
       // Agarre del volante (gira con él) en coordenadas de la cabina.
