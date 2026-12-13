@@ -242,7 +242,14 @@ export function buildBody(d, color, env) {
     if (z < zrW) s -= 0.06 * ((zrW - z) / 0.45) ** 2;
     return Math.max(0.06, hw * s - plan(z));
   };
-  const flareAt = z => d.flare ? d.flare * Math.max(...d.wheels.z.map(zw => Math.exp(-(((z - zw) / 0.6) ** 2)))) * hw : 0;
+  // Volumen en planta: aletas abombadas sobre cada rueda (la trasera más, "caderas") y cintura más estrecha en las puertas.
+  const FL = d.flare ?? 0;
+  const flareAt = z => {
+    const [zf, zb] = d.wheels.z;
+    const f = (0.034 + FL * hw) * Math.exp(-(((z - zf) / 0.55) ** 2)) + (0.045 + FL * hw) * Math.exp(-(((z - zb) / 0.6) ** 2));
+    return f;
+  };
+  const doorMask = z => { const [zf, zb] = d.wheels.z, a = zf - 0.45, b = zb + 0.5; return z < a && z > b ? Math.sin(Math.PI * (a - z) / (a - b)) : 0; };
   const beltAt = z => lerpPts(d.belt, z);
 
   // Sección real: bajos planos, faldón con esquina viva, costado inferior abombado hasta el nervio (arista),
@@ -254,16 +261,18 @@ export function buildBody(d, color, env) {
     const yRk = yb + Math.min(0.085, h * 0.22);
     const yS = bt - drop - r2;
     const yC = Math.min(Math.max(beltAt(z) - 0.15, yb + h * 0.42), yS - h * 0.18);
-    const W = baseW(z), fl = flareAt(z), Wc = W + fl;
-    return { yb, bt, h, drop, r2, yRk, yC, yS, W, fl, Wc };
+    const W = baseW(z) - 0.03, fl = flareAt(z), Wc = W + fl, dm = doorMask(z);
+    return { yb, bt, h, drop, r2, yRk, yC, yS, W, fl, Wc, dm };
   }
   function sideX(y, z, L = levels(z)) {
     if (!L) return 0.05;
-    const { yb, yRk, yC, yS, Wc, fl } = L;
-    const xR1 = Wc - 0.045, xR0 = xR1 - 0.03;
+    const { yb, yRk, yC, yS, Wc, fl, dm } = L;
+    // Faldón metido hacia dentro (8 cm), costado inferior abombado con hendidura en las puertas,
+    // nervio en el punto más ancho y costado superior que cae con curva hacia el hombro (8-10 cm).
+    const xR1 = Wc - 0.085 - fl * 0.6, xR0 = xR1 - 0.045;
     if (y <= yRk) { const t = Math.max(0, (y - yb) / (yRk - yb)); return xR0 + (xR1 - xR0) * Math.sin(t * Math.PI / 2); }
-    if (y <= yC) { const t = (y - yRk) / (yC - yRk); return Wc - 0.045 * (1 - t) ** 2; }
-    const t = Math.min(1, (y - yC) / (yS - yC)); return Wc - (0.032 + 0.65 * fl) * t ** 1.15;
+    if (y <= yC) { const t = (y - yRk) / (yC - yRk); return Wc - (0.085 + fl * 0.6) * (1 - t) ** 1.8 - 0.016 * dm * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 2; }
+    const t = Math.min(1, (y - yC) / (yS - yC)); return Wc - (0.07 + 0.85 * fl) * t ** 1.5;
   }
   const X = (y, z) => Math.max(0.05, sideX(y, z));
 
@@ -405,7 +414,7 @@ export function buildBody(d, color, env) {
   const plane = (z0, z1, m) => { const a = [], b = []; for (let k = 0; k <= 40; k++) { const z = z0 + (z1 - z0) * k / 40, y = cabTop(z) ?? belt, hx = G(y, z) - m; a.push([z, hx]); b.push([z, -hx]); } return [...a, ...b.reverse()]; };
   const wsPoly = plane(C.wsBase[0] - 0.03, C.wsTop[0] + 0.03, 0.1);
   const bkPoly = C.hatch ? plane(C.roofEnd[0] - 0.03, C.rear[0] + 0.06, 0.11) : plane(C.roofEnd[0] - 0.03, C.rear[0] + 0.04, 0.11);
-  const info = { color, windows: { side, ws: wsPoly, bk: bkPoly, bPillar: C.bPillar, yR: C.wsTop[1] - 0.08 }, belt, sill: d.sill, df: C.wsBase[0] - 0.1, dr: C.bPillar - 0.05, cut, hoodFront, hwHood: hw - fw, zt, zr, hw };
+  const info = { color, windows: { side, ws: wsPoly, bk: bkPoly, bPillar: C.bPillar, yR: C.wsTop[1] - 0.08 }, belt, sill: d.sill, df: C.wsBase[0] - 0.1, dr: C.bPillar - 0.05, cut, hoodFront, hwHood: hw - fw, zt, zr, hw: hw - 0.06 };
   const detail = detailMap(d, info);
   const paint = paintMaterial(color, env);
   const paintD = paintMaterial(0xffffff, env, detail.map); paintD.side = THREE.DoubleSide;

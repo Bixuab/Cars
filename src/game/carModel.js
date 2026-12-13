@@ -117,9 +117,9 @@ export function buildCar(designId = 'kaze', opts = {}) {
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.011, 6, true), black, 0, 0, 0);
     // Labio inferior (spoiler delantero) negro.
     const ly = d.nose.lip[1] + 0.02, shp = new THREE.Shape();
-    const xs = []; for (let k = 0; k <= 20; k++) xs.push(-hw * 0.9 + hw * 1.8 * k / 20);
+    const lw = body.X(ly + 0.04, zt - 0.25) - 0.04, xs = []; for (let k = 0; k <= 20; k++) xs.push(-lw + lw * 2 * k / 20);
     xs.forEach((xx, k) => { const zz = sz(xx, ly + 0.03) + 0.035; k ? shp.lineTo(xx, zz) : shp.moveTo(xx, zz); });
-    shp.lineTo(hw * 0.9, zt - 0.45); shp.lineTo(-hw * 0.9, zt - 0.45); shp.closePath();
+    shp.lineTo(lw, zt - 0.45); shp.lineTo(-lw, zt - 0.45); shp.closePath();
     const lipG = new THREE.ExtrudeGeometry(shp, { depth: 0.018, bevelEnabled: false }).rotateX(Math.PI / 2);
     add(lipG, new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.55 }), 0, ly, 0);
   }
@@ -148,7 +148,7 @@ export function buildCar(designId = 'kaze', opts = {}) {
   };
   {
     const red = lensMat(0xff3040, 0.42), smoke = lensMat(0x301014, 0.6), clearL = lensMat(0xffffff, 0.25), amb = lensMat(0xff9a30, 0.35);
-    const T = d.tail.top[1] - 0.085, H = hw;
+    const T = d.tail.top[1] - 0.085, H = hw - 0.06;
     if (d.taillights === 'bar') { for (const s of [1, -1]) lensOn(s > 0 ? H * 0.36 : -H * 0.95, s > 0 ? H * 0.95 : -H * 0.36, T - 0.05, T + 0.05, red); lensOn(-H * 0.34, H * 0.34, T - 0.045, T + 0.045, smoke); }
     else if (d.taillights === 'quadBar') { lensOn(-H * 0.9, H * 0.9, T - 0.055, T + 0.055, red); }
     else for (const s of [1, -1]) { lensOn(s > 0 ? H * 0.7 : -H * 0.9, s > 0 ? H * 0.9 : -H * 0.7, T - 0.28, T + 0.05, red); }
