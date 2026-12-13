@@ -134,6 +134,28 @@ export function buildCar(designId = 'kaze', opts = {}) {
   // Pilotos dibujados en la chapa con mapa de emisión: main.js sube su brillo al frenar.
   const tailLight = { material: body.tailMat };
   void ty; void tail; void amber; void lensGlass; void zr;
+  // Cristales de pilotos con volumen: abombados sobre la chapa, translúcidos (el dibujo de debajo se ve y se ilumina).
+  const lensMat = (c, o = 0.45) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: o, envMap: env, envMapIntensity: 1.4, depthWrite: false });
+  const lensOn = (x0, x1, y0, y1, mat, front = false) => {
+    const g = new THREE.PlaneGeometry(1, 1, 16, 4), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) + 0.5, v = p.getY(i) + 0.5, xx = x0 + (x1 - x0) * u, yy = y0 + (y1 - y0) * v;
+      const bulge = 0.004 + 0.006 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+      p.setXYZ(i, xx, yy, sz(xx, yy, front) + (front ? bulge : -bulge));
+    }
+    g.computeVertexNormals(); if (!front) g.scale(1, 1, 1);
+    const m = add(g, mat, 0, 0, 0); if (!front) m.material.side = THREE.DoubleSide; return m;
+  };
+  {
+    const red = lensMat(0xff3040, 0.42), smoke = lensMat(0x301014, 0.6), clearL = lensMat(0xffffff, 0.25), amb = lensMat(0xff9a30, 0.35);
+    const T = d.tail.top[1] - 0.085, H = hw;
+    if (d.taillights === 'bar') { for (const s of [1, -1]) lensOn(s > 0 ? H * 0.36 : -H * 0.95, s > 0 ? H * 0.95 : -H * 0.36, T - 0.05, T + 0.05, red); lensOn(-H * 0.34, H * 0.34, T - 0.045, T + 0.045, smoke); }
+    else if (d.taillights === 'quadBar') { lensOn(-H * 0.9, H * 0.9, T - 0.055, T + 0.055, red); }
+    else for (const s of [1, -1]) { lensOn(s > 0 ? H * 0.7 : -H * 0.9, s > 0 ? H * 0.9 : -H * 0.7, T - 0.28, T + 0.05, red); }
+    const fy = d.nose.tip[1];
+    if (d.headlights === 'popup') for (const s of [1, -1]) { lensOn(s > 0 ? H * 0.5 : -H * 0.82, s > 0 ? H * 0.82 : -H * 0.5, fy - 0.03, fy + 0.005, amb, true); lensOn(s > 0 ? H * 0.62 : -H * 0.8, s > 0 ? H * 0.8 : -H * 0.62, -0.3, -0.23, clearL, true); }
+    if (d.headlights === 'slim') for (const s of [1, -1]) lensOn(s > 0 ? H * 0.42 : -H * 0.86, s > 0 ? H * 0.86 : -H * 0.42, fy + 0.02, fy + 0.12, clearL, true);
+  }
   const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(opts.plate || '23-45'), roughness: 0.5, emissive: 0x333333 });
   add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.09, sz(0.17, -0.09, false) - 0.004).rotation.y = Math.PI;
   add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.115, sz(0.17, -0.115) + 0.004);
