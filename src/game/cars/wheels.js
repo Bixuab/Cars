@@ -24,9 +24,9 @@ function spokeGeo(r0, r1, w0, w1, t, twist = 0) {
 
 function cache(key, make) { cache.m = cache.m || new Map(); if (!cache.m.has(key)) cache.m.set(key, make()); return cache.m.get(key); }
 
-export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperColor = 0xd02a2a, env = null) {
-  const rr = radius * 0.66;              // radio de la llanta (≈17")
-  const tw = 0.115;                       // medio ancho del neumático
+export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperColor = 0xd02a2a, env = null, { rimK = 0.66, halfW = 0.115 } = {}) {
+  const rr = radius * rimK;              // radio de la llanta (0.66 ≈ 17")
+  const tw = halfW;                       // medio ancho del neumático
   const spin = new THREE.Group(), fixed = new THREE.Group();
 
   const rubber = cache('rubber', () => new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.92, metalness: 0 }));
@@ -35,7 +35,7 @@ export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperC
   const disc = cache('disc', () => new THREE.MeshStandardMaterial({ color: 0x6a6a70, metalness: 0.7, roughness: 0.45 }));
 
   // Neumático: banda de rodadura plana, hombros redondeados, flanco que baja hasta la llanta.
-  const tire = cache(`tire${radius}`, () => {
+  const tire = cache(`tire${radius}_${rr}_${tw}`, () => {
     const R = radius, pts = [[rr + 0.005, -tw + 0.012]];
     pts.push([rr + 0.02, -tw], [R - 0.05, -tw - 0.004], [R - 0.02, -tw + 0.008], [R - 0.004, -tw + 0.03], [R, -tw + 0.05]);
     pts.push([R, tw - 0.05], [R - 0.004, tw - 0.03], [R - 0.02, tw - 0.008], [R - 0.05, tw + 0.004], [rr + 0.02, tw], [rr + 0.005, tw - 0.012]);
@@ -53,9 +53,9 @@ export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperC
 
   // Barril y pestaña de la llanta.
   const face = style === 'dish' ? 0.02 : 0.055;          // profundidad de la cara de radios
-  spin.add(new THREE.Mesh(cache(`barrel${rr}`, () => lathe([[rr - 0.012, -tw + 0.01], [rr - 0.012, tw - 0.012], [rr + 0.006, tw - 0.004], [rr + 0.006, tw + 0.002], [rr - 0.01, tw + 0.002]], 32)), metal));
+  spin.add(new THREE.Mesh(cache(`barrel${rr}_${tw}`, () => lathe([[rr - 0.012, -tw + 0.01], [rr - 0.012, tw - 0.012], [rr + 0.006, tw - 0.004], [rr + 0.006, tw + 0.002], [rr - 0.01, tw + 0.002]], 32)), metal));
   if (style === 'dish') spin.add(new THREE.Mesh(lathe([[rr - 0.01, tw - 0.002], [rr - 0.06, tw - 0.03], [rr - 0.065, tw - 0.075]], 32), metal)); // plato pulido
-  spin.add(new THREE.Mesh(cache(`inner${rr}`, () => new THREE.CylinderGeometry(rr - 0.012, rr - 0.012, 0.01, 24).rotateZ(Math.PI / 2).translate(-tw + 0.02, 0, 0)), darkMetal));
+  spin.add(new THREE.Mesh(cache(`inner${rr}_${tw}`, () => new THREE.CylinderGeometry(rr - 0.012, rr - 0.012, 0.01, 24).rotateZ(Math.PI / 2).translate(-tw + 0.02, 0, 0)), darkMetal));
 
   // Cara de radios.
   const fx = tw - face, hub = 0.055, t = 0.03;
@@ -69,7 +69,7 @@ export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperC
     }
   };
   // Pestaña pulida del borde.
-  spin.add(new THREE.Mesh(cache(`lip${rr}`, () => lathe([[rr - 0.006, tw - 0.006], [rr + 0.004, tw + 0.004], [rr + 0.014, tw + 0.003], [rr + 0.016, tw - 0.006]], 40)), new THREE.MeshPhysicalMaterial({ color: 0xe6e8ee, metalness: 1, roughness: 0.12, envMap: env })));
+  spin.add(new THREE.Mesh(cache(`lip${rr}_${tw}`, () => lathe([[rr - 0.006, tw - 0.006], [rr + 0.004, tw + 0.004], [rr + 0.014, tw + 0.003], [rr + 0.016, tw - 0.006]], 40)), new THREE.MeshPhysicalMaterial({ color: 0xe6e8ee, metalness: 1, roughness: 0.12, envMap: env })));
   if (style === 'five') { addSpokes(5, 0.024, 0.03, 0.2); addSpokes(5, 0.024, 0.03, -0.2); } // cinco radios dobles
   if (style === 'six') { addSpokes(6, 0.022, 0.03, 0.09); addSpokes(6, 0.022, 0.03, -0.09); }
   if (style === 'mesh') { addSpokes(10, 0.014, 0.014, 0, 0.05, metal, hub, 0.02); addSpokes(10, 0.014, 0.014, 0, -0.05, metal, hub, 0.02, fx - 0.008); }
@@ -86,7 +86,7 @@ export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperC
   for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.3, n = new THREE.Mesh(nutG, darkMetal); n.position.set(fx + 0.004 - cd, Math.cos(a) * 0.042, Math.sin(a) * 0.042); spin.add(n); }
 
   // Disco de freno (gira) y pinza (fija, arriba-detrás).
-  spin.add(new THREE.Mesh(cache(`disc${rr}`, () => new THREE.CylinderGeometry(rr - 0.045, rr - 0.045, 0.022, 28).rotateZ(Math.PI / 2).translate(fx - 0.06, 0, 0)), disc));
+  spin.add(new THREE.Mesh(cache(`disc${rr}_${tw}`, () => new THREE.CylinderGeometry(rr - 0.045, rr - 0.045, 0.022, 28).rotateZ(Math.PI / 2).translate(fx - 0.06, 0, 0)), disc));
   const calMat = new THREE.MeshStandardMaterial({ color: caliperColor, metalness: 0.3, roughness: 0.45 });
   const cal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.15), calMat);
   const ca = 2.2; cal.position.set(fx - 0.06, Math.sin(ca) * (rr - 0.06), Math.cos(ca) * (rr - 0.06) * -1); cal.rotation.x = -(Math.PI / 2 - ca);

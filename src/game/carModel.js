@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DESIGNS } from './cars/designs.js';
 import { buildBody, widthScale, paintMaterial } from './cars/body.js';
 import { buildWheel } from './cars/wheels.js';
+import { buildCoupeBody } from './cars/coupe.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // ---------- Mapa de reflejos (neones de noche) para pintura, cristal y metal ----------
@@ -41,6 +42,7 @@ function plateTexture(text) {
 export function buildCar(designId = 'kaze', opts = {}) {
   if (typeof designId === 'number') { opts = { color: designId }; designId = 'kaze'; }
   const d = DESIGNS[designId] || DESIGNS.kaze;
+  if (d.surface) return buildSurfaceCar(d, opts);
   const color = opts.color ?? d.color, env = ENV;
   const root = new THREE.Group();
   const body = buildBody(d, color, env);
@@ -250,4 +252,80 @@ export function buildCar(designId = 'kaze', opts = {}) {
   const hoodClosed = body.hood.rotation.x;
   const setHood = open => { body.hood.rotation.x = hoodClosed - open * 1.05; };
   return { root, exterior, cabin, wheels, tailLight, lights, setHood, setPopups, setExhaust, design: d, headMat: head, paint: body.mats, rimMats };
+}
+
+// ---------- Coches modelados como superficie suave (cars/coupe.js) ----------
+function buildSurfaceCar(d, opts) {
+  const color = opts.color ?? d.color, env = ENV;
+  const root = new THREE.Group();
+  const body = buildCoupeBody(d, color, env);
+  const { exterior, cabin } = body;
+  root.add(exterior); exterior.add(cabin);
+  const add = (geo, mat, x, y, z, parent = exterior) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const black = new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: 0.6 });
+  const chrome = new THREE.MeshPhysicalMaterial({ color: 0xdadde4, metalness: 1, roughness: 0.12, envMap: env });
+  const head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
+  // Faros: dos proyectores y una tira LED dentro de cada óptica.
+  const lights = [];
+  for (const s of [1, -1]) {
+    for (const [k, r] of [[0.66, 0.034], [0.79, 0.032]]) {
+      const x = s * k * 1.0, y = 0.06 + (k - 0.66) * 0.3, z = body.surfZ(x, y) - 0.035;
+      add(new THREE.SphereGeometry(r, 18, 12), chrome, x, y, z);
+      add(new THREE.CircleGeometry(r * 0.7, 18), head, x, y, z + r * 0.75);
+    }
+    const strip = new THREE.CatmullRomCurve3([[0.52, 0.02], [0.66, 0.025], [0.84, 0.045]].map(([x, y]) => new THREE.Vector3(s * x, y, body.surfZ(s * x, y) - 0.025)));
+    add(new THREE.TubeGeometry(strip, 20, 0.005, 6), head, 0, 0, 0);
+    const sp = new THREE.SpotLight(0xfff1d0, 30, 45, 0.45, 0.5, 1.6);
+    const x = s * 0.62, z = body.surfZ(x, 0.06) + 0.03; sp.position.set(x, 0.06, z); sp.target.position.set(x * 0.5, -0.6, z + 12);
+    root.add(sp, sp.target); lights.push(sp);
+  }
+  const tailLight = { material: body.tailMat };
+  // Matrículas.
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(opts.plate || '23-45'), roughness: 0.5, emissive: 0x333333 });
+  { const zf = body.surfZ(0, -0.22, true, 0.18, 0.09), zb = body.surfZ(0, -0.05, false, 0.18, 0.09);
+    add(new THREE.BoxGeometry(0.35, 0.18, 0.012), black, 0, -0.22, zf + 0.004); add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.22, zf + 0.011);
+    add(new THREE.BoxGeometry(0.35, 0.18, 0.012), black, 0, -0.05, zb - 0.004); add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.05, zb - 0.011).rotation.y = Math.PI; }
+  // Escapes.
+  const exhaustGroup = new THREE.Group(); exterior.add(exhaustGroup);
+  function setExhaust(level = 0) {
+    exhaustGroup.clear();
+    const ti = level === 3;
+    const tipMat = new THREE.MeshPhysicalMaterial({ color: ti ? 0x6a7ad0 : 0xc8c8d0, metalness: 1, roughness: ti ? 0.3 : 0.2, side: THREE.DoubleSide, envMap: env, iridescence: ti ? 1 : 0, iridescenceIOR: 1.6 });
+    const tips = level === 0 ? [[-0.5, 1.1], [0.5, 1.1]] : level === 3 ? [[-0.6, 1.1], [-0.46, 1.1], [0.46, 1.1], [0.6, 1.1]] : [[-0.52, level === 2 ? 1.45 : 1.2], [0.52, level === 2 ? 1.45 : 1.2]];
+    for (const [x, k] of tips) {
+      const ez = body.surfZ(x, -0.33, false);
+      const e = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * k, 0.044 * k, 0.2, 18, 1, true).rotateX(Math.PI / 2), tipMat); e.position.set(x, -0.35, ez + 0.07); exhaustGroup.add(e);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.036 * k, 16), black); hole.position.set(x, -0.35, ez + 0.06); hole.rotation.y = Math.PI; exhaustGroup.add(hole);
+    }
+  }
+  setExhaust(opts.exhaust || 0);
+  // Retrovisores en la puerta.
+  for (const s of [1, -1]) {
+    const m = new THREE.Group(); m.position.set(s * 0.86, 0.37, 0.3); exterior.add(m);
+    add(new RoundedBoxGeometry(0.05, 0.025, 0.07, 2, 0.01), black, s * 0.03, -0.02, 0, m);
+    const h = add(new RoundedBoxGeometry(0.19, 0.09, 0.09, 4, 0.04), body.mats.paint, s * 0.12, 0.02, -0.01, m); h.rotation.y = -s * 0.1;
+    const g = add(new THREE.PlaneGeometry(0.16, 0.07), new THREE.MeshPhysicalMaterial({ color: 0x9aa6b4, metalness: 1, roughness: 0.04, envMap: env }), s * 0.12, 0.02, -0.057, m); g.rotation.y = Math.PI - s * 0.1;
+  }
+  // Ruedas.
+  const W = d.wheels, rim = opts.rim || W.rim, rimColor = opts.rimColor ?? W.rimColor, rimMats = [];
+  const wheels = [[W.x, W.z[0]], [-W.x, W.z[0]], [W.x, W.z[1]], [-W.x, W.z[1]]].map(([x, z]) => {
+    const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.add(spin);
+    const w = buildWheel(W.radius, rim, rimColor, W.caliper, env, { rimK: W.rimK || 0.66, halfW: W.halfW || 0.115 });
+    rimMats.push(w.materials.metal);
+    const side = new THREE.Group(); side.scale.x = x > 0 ? 1 : -1; side.add(w.spin); spin.add(side);
+    const fixed = new THREE.Group(); fixed.scale.x = side.scale.x; fixed.add(w.fixed); pivot.add(fixed);
+    pivot.position.set(x, -0.25, z); root.add(pivot);
+    return { pivot, spin };
+  });
+  // Sombra de contacto.
+  const sc = document.createElement('canvas'); sc.width = sc.height = 64;
+  const sx = sc.getContext('2d'), gr = sx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(d.width + 0.5, d.length[0] - d.length[1] + 0.6).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+  shadow.position.set(0, -0.565, (d.length[0] + d.length[1]) / 2); shadow.renderOrder = 1; root.add(shadow);
+  const hoodClosed = body.hood.rotation.x;
+  const setHood = open => { body.hood.rotation.x = hoodClosed - open * 1.05; };
+  return { root, exterior, cabin, wheels, tailLight, lights, setHood, setPopups: () => {}, setExhaust, design: d, headMat: head, paint: body.mats, rimMats };
 }

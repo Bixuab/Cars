@@ -4,7 +4,7 @@
 // Coches: diferencias reales de física (peso, potencia, tracción, agarre).
 export const CARS = {
   kaze: { name: 'Kaze RS', price: 0, mass: 1150, drive: 'RWD', grip: 1.0,
-    engine: { peakTorque: 230, peakRpm: 5000, redline: 7200 }, wheelX: 0.75, wheelRadius: 0.31, rim: 'five',
+    engine: { peakTorque: 230, peakRpm: 5000, redline: 7200 }, wheelX: 0.79, wheelRadius: 0.335, rim: 'five',
     info: 'Coupé ligero de propulsión trasera. Equilibrado y fácil de derrapar.' },
   tora: { name: 'Tora GT4', price: 180000, mass: 1480, drive: 'AWD', grip: 1.12,
     engine: { peakTorque: 330, peakRpm: 4600, redline: 7000 }, wheelX: 0.78, wheelRadius: 0.32, rim: 'mesh',

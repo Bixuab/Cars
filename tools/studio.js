@@ -37,7 +37,7 @@ ground.position.y = -0.58; ground.receiveShadow = true; scene.add(ground);
 const car = buildCar(q.get('car') || 'kaze', q.get('color') ? { color: parseInt(q.get('color'), 16) } : {});
 car.lights.forEach(l => { l.visible = !day; });
 car.setPopups?.(q.get('pop') ? 1 : 0);
-scene.add(car.root);
+scene.add(car.root); window.__car = car;
 car.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 if (q.get('hood')) { car.setHood(1); const e = buildEngine(); e.group.position.y = car.design.engineY || 0; car.root.add(e.group); e.setTurbo?.(0); }
 const view = q.get('view') || 'q1', W = innerWidth, H = innerHeight, A = W / H;
@@ -53,6 +53,7 @@ else if (view === 'top') ortho(2.6, [0, 10, cz], [0, 0, cz]);
 else if (view === 'q1') persp(32, [-4.6, 1.1, 5.2], [0, -0.05, 0.1]);      // 3/4 delantero
 else if (view === 'q2') persp(32, [-4.4, 1.6, -5.4], [0, -0.05, -0.1]);    // 3/4 trasero
 else if (view === 'q3') persp(30, [3.6, 0.4, 5.8], [0, -0.1, 0.3]);        // 3/4 delantero bajo
+else if (view === 'ref') persp(24, [4.6, 3.1, 6.0], [0, -0.1, 0.15]);   // como la foto de referencia
 else if (view === 'engine') persp(40, [-1.4, 1.5, 3.4], [0, -0.05, 1.2]);
-renderer.render(scene, cam);
+renderer.render(scene, cam); window.__render = () => renderer.render(scene, cam);
 window.__done = true;

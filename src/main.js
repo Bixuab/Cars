@@ -191,7 +191,7 @@ async function boot() {
   const head = { ax: 0, az: 0, prevV: null, off: new THREE.Vector3(), eul: new THREE.Euler(0, 0, 0, 'YXZ'), q: new THREE.Quaternion(), ofs: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.11, Math.PI, 0)) };
   let acc = 0, prev = performance.now();
   renderer.setAnimationLoop(now => {
-    const frameDt = Math.min((now - prev) / 1000, 0.1);
+    const frameDt = Math.max(0, Math.min((now - prev) / 1000, 0.1)); // el primer fotograma puede llegar con hora anterior
     acc = Math.min(acc + frameDt, DT * 5); prev = now;
     input.poll();
     radio.update();

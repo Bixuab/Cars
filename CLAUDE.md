@@ -60,4 +60,8 @@ Vista de piloto tipo simulador (`src/game/cockpit.js`): salpicadero curvo, capil
 (turbo, cuentarrevoluciones con marcha, velocímetro), volante de 3 radios, guantes, cabeza que se mueve con las G.
 HUD (`src/game/hud.js`): arco de rpm con zona roja, luces de cambio, marcha, km/h, turbo; ayuda se oculta (I la muestra).
 Fase 2 completa. Investigación de modelos y plan de Steam: `docs/modelos-y-steam.md`.
+Kaze nuevo (Fase 4, en revisión con el usuario): superficie suave de control (B-spline, `src/game/cars/surface.js`)
+con zonas recortadas y cavidades (rejilla, faros, pilotos, pasos de rueda); diseño en `src/game/cars/coupe.js`
+(filas de control KAZE_ROWS), inspirado en el coupé gratuito de MMCWorks (CC-BY). Cristal con transmisión.
+Tora y Hoshi siguen con el loft antiguo hasta que el usuario apruebe el Kaze. Estudio: `&view=ref` y `&color=`.
 Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".

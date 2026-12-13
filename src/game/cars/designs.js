@@ -7,9 +7,10 @@ export const DESIGNS = {
   kaze: {
     id: 'kaze', name: 'Kaze RS', tagline: 'Coupé ligero de propulsión trasera',
     color: 0x1fb6ff,
-    width: 1.7, length: [2.19, -2.29],
-    wheels: { z: [1.24, -1.235], x: 0.735, radius: 0.31, rim: 'five', rimColor: 0xc9ccd4, caliper: 0xd02a2a },
-    archR: 0.345, sill: -0.43,
+    surface: true,   // modelado como superficie suave (cars/coupe.js)
+    width: 1.9, length: [2.3, -2.24],
+    wheels: { z: [1.3, -1.28], x: 0.79, radius: 0.335, rimK: 0.71, halfW: 0.125, rim: 'five', rimColor: 0xc9ccd4, caliper: 0xd02a2a },
+    archR: 0.37, sill: -0.44,
     // Línea superior de la carrocería (sin cabina), de delante hacia atrás.
     hood: [[2.1, 0.07], [1.72, 0.165], [1.32, 0.235], [0.95, 0.275]],
     nose: { tip: [2.215, -0.1], lip: [2.1, -0.43], top: [2.19, 0.01] },
@@ -20,7 +21,7 @@ export const DESIGNS = {
     deck: [[-1.62, 0.365], [-2.12, 0.388], [-2.245, 0.39]],
     tail: { top: [-2.27, 0.33], mid: [-2.35, -0.05], low: [-2.24, -0.42] },
     // Cabina: base del parabrisas, borde superior, techo, luneta.
-    cabin: { wsBase: [0.98, 0.275], wsTop: [0.17, 0.71], roofEnd: [-0.72, 0.705], rear: [-1.66, 0.37], baseW: 1.46, tumble: 0.26, bPillar: -0.42 },
+    cabin: { wsBase: [0.64, 0.31], wsTop: [-0.02, 0.68], roofEnd: [-0.75, 0.74], rear: [-1.85, 0.46], baseW: 1.5, tumble: 0.3, bPillar: -0.6 },
     headlights: 'popup', taillights: 'bar', spoiler: 'duck', exhaust: [[-0.5, 1]],
     stripe: null, hoodVent: false, engineY: -0.08,
     stats: { mass: 1150, hp: 1, drive: 'RWD', grip: 1.0 },
