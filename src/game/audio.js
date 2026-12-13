@@ -1,6 +1,6 @@
 // Sonido de motor sintetizado (WebAudio) + golpe del cambio. Arranca tras un clic del jugador.
 export class CarAudio {
-  constructor() { this.ctx = null; }
+  constructor() { this.ctx = null; this.exhaustLevel = 0; this.prevThr = 0; }
 
   start() {
     if (this.ctx) return;
@@ -47,8 +47,16 @@ export class CarAudio {
     const t = this.ctx.currentTime, f = rpm / 30; // 4 cilindros: 2 explosiones por vuelta
     for (const { o, mult } of this.oscs) o.frequency.setTargetAtTime(f * mult, t, 0.02);
     this.filter.frequency.setTargetAtTime(300 + throttle * 2200 + rpm * 0.25, t, 0.05);
-    const g = (0.12 + throttle * 0.22) * (limiter && Math.random() < 0.5 ? 0.25 : 1);
+    // Escape: más volumen y más grave cuanto más abierto; el de titanio petardea al soltar gas.
+    const ex = this.exhaustLevel || 0;
+    this.filter.Q.value = 3 + ex * 1.5;
+    const g = (0.12 + throttle * 0.22) * (1 + ex * 0.22) * (limiter && Math.random() < 0.5 ? 0.25 : 1);
     this.engineGain.gain.setTargetAtTime(g, t, 0.03);
+    if (ex >= 2 && this.prevThr > 0.6 && throttle < 0.1 && rpm > 3500) {
+      const n = ex === 3 ? 4 : 2;
+      for (let i = 0; i < n; i++) this.click(t + 0.05 + i * (0.06 + Math.random() * 0.08), 180 + Math.random() * 160, 0.5 + ex * 0.1, 0.06);
+    }
+    this.prevThr = throttle;
   }
 
   // Cambio: "clac" metálico al meter la marcha (tras el tiempo de la mano).

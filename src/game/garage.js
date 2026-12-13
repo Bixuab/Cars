@@ -1,4 +1,6 @@
-// Garaje: escena interior con el coche (capó abierto), motor visible y tienda de turbos.
+// Garaje: escena interior con el coche en la plataforma y tienda por pestañas:
+// Coche (comprar/elegir), Turbo (motor visible), Escape, Llantas (diseño y color) y Tapicería (interior).
+// Lo que se selecciona se ve en el coche antes de comprarlo. Las mejoras se guardan por coche (sim/shop.js).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -6,19 +8,33 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildCar } from './carModel.js';
 import { buildEngine } from './engineModel.js';
-import { TURBO_PRICES, TURBO_INFO, turboName, buyOrEquipTurbo } from '../sim/shop.js';
+import { buildCockpit } from './cockpit.js';
+import { TURBO_PRICES, TURBO_INFO, turboName, buyOrEquipTurbo, buyOrEquipExhaust, buyOrEquipRim, buyOrEquipTrim, buyOrSelectCar, setRimColor, normalizeSave, defaultUpgrades } from '../sim/shop.js';
+import { CARS, CAR_IDS, DRIVE_NAMES, EXHAUSTS, RIMS, RIM_IDS, RIM_COLORS, TRIMS, TRIM_IDS } from '../sim/parts.js';
 
 const yen = v => `¥${v.toLocaleString('es-ES')}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const TABS = [
+  { id: 'car', name: 'Coche', view: 'car' },
+  { id: 'turbo', name: 'Turbo', view: 'engine' },
+  { id: 'exhaust', name: 'Escape', view: 'rear' },
+  { id: 'rims', name: 'Llantas', view: 'wheel' },
+  { id: 'trim', name: 'Tapicería', view: 'interior' },
+];
+
+// Mejoras de un coche (el activo están arriba en save; los demás en save.cars[id]).
+function upgradesOf(save, id) { return id === save.car ? save : (save.cars?.[id] || defaultUpgrades(id)); }
 
 export class Garage {
   constructor(renderer, size) {
-    this.active = false; this.sel = 0; this.hood = 0; this.t = 0; this.yaw = -0.7; this.pitch = 0.78; this.dist = 3.4;
+    this.active = false; this.sel = 0; this.tab = 0; this.hood = 0; this.t = 0; this.yaw = -0.7; this.pitch = 0.78; this.dist = 3.4;
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color(0x08070c);
     this.camera = new THREE.PerspectiveCamera(50, size.w / size.h, 0.05, 100);
     this.buildRoom();
     this.engine = buildEngine();
-    this.view = 'engine'; // 'engine' = vano motor; 'car' = coche entero
+    this.cockpit = buildCockpit(null, 'negro');
+    this.view = 'engine';
     this.setCar('kaze');
 
     this.composer = new EffectComposer(renderer);
@@ -33,20 +49,29 @@ export class Garage {
     addEventListener('pointermove', e => { if (this.dragging) { this.yaw -= e.movementX * 0.008; this.pitch = Math.min(1.2, Math.max(0.1, this.pitch + e.movementY * 0.006)); } });
   }
 
-  // Pone en la plataforma el coche elegido (con su motor bajo el capó).
+  // Pone en la plataforma un coche con sus mejoras (motor bajo el capó e interior).
   setCar(id, opts = {}) {
-    if (this.car) { this.scene.remove(this.car.root); this.car.root.remove(this.engine.group); }
+    if (this.car) { this.scene.remove(this.car.root); this.car.root.remove(this.engine.group, this.cockpit.group); }
     this.car = buildCar(id, opts);
+    this.carId = id;
     this.car.lights.forEach(l => { l.intensity = 0; });
     this.car.setPopups?.(0);
     this.car.root.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.emissiveIntensity > 1) o.material = o.material.clone(), o.material.emissiveIntensity = 0.15, o.material.color.multiplyScalar(0.35); }); // faros apagados
     this.car.root.position.y = 0.58;
     this.car.wheels.forEach(w => { w.pivot.position.y = -0.25; });
     this.engine.group.position.y = this.car.design.engineY || 0;
+    this.engine.setTurbo(opts.turbo || 0);
     this.car.root.add(this.engine.group);
+    this.cockpit.setDesign(this.car.design, opts.trim || 'negro');
+    this.cockpit.group.visible = false;
+    this.car.root.add(this.cockpit.group);
     // Lámpara de taller colgada sobre el vano motor.
     const lamp = new THREE.PointLight(0xfff2e0, 2.2, 2.6, 1.6); lamp.position.set(0, 0.9, 1.4); this.car.root.add(lamp);
     this.scene.add(this.car.root);
+  }
+  carOpts(id, over = {}) {
+    const u = upgradesOf(this.save, id);
+    return { rim: u.rim, rimColor: u.rimColor ?? undefined, exhaust: u.exhaustLevel, turbo: u.turboLevel, trim: u.trim, ...over };
   }
 
   buildRoom() {
@@ -88,62 +113,146 @@ export class Garage {
 
   buildUI() {
     document.body.insertAdjacentHTML('beforeend', `<div id="garage" hidden>
-      <h2>GARAJE · TURBO</h2><div id="gMoney"></div><div id="gList"></div>
+      <h2>GARAJE</h2><div id="gTabs"></div><div id="gMoney"></div><div id="gList"></div><div id="gColors"></div>
       <div id="gStats"></div><div id="gMsg"></div>
       <div id="gBtns"><button id="gBuy"></button><button id="gExit">Salir (Esc / B)</button></div>
-      <small>↑↓ elegir · Enter / (A) comprar o montar · arrastra para girar la cámara</small></div>`);
+      <small>Q/E o LB/RB: pestaña · ↑↓ elegir · Enter / (A) comprar o montar · ←→ color de llanta · arrastra para girar la cámara</small></div>`);
     this.ui = document.getElementById('garage');
     document.getElementById('gExit').onclick = () => this.onExit?.();
     document.getElementById('gBuy').onclick = () => this.confirm();
     this.ui.addEventListener('pointerdown', e => e.stopPropagation());
   }
 
-  open(save, perf, onChange) {
-    this.save = save; this.perf = perf; this.onChange = onChange;
-    this.active = true; this.sel = save.turboLevel; this.hood = 0; this.msg = '';
-    this.engine.setTurbo(save.turboLevel);
+  // perfFn(carId, turbo, exhaust) -> { hp, t100 } (medido con la física real, con caché).
+  open(save, perfFn, onChange) {
+    this.save = normalizeSave(save); this.perfFn = perfFn; this.onChange = onChange;
+    this.active = true; this.hood = 0; this.msg = '';
+    this.setTab(0);
     this.ui.hidden = false; document.body.classList.add('in-garage');
-    this.refresh();
   }
   close() { this.active = false; this.ui.hidden = true; document.body.classList.remove('in-garage'); }
 
-  move(d) { this.sel = (this.sel + d + 4) % 4; this.engine.setTurbo(this.sel); this.msg = ''; this.refresh(); }
+  // Lista de la pestaña actual: { key, name, info, tag }.
+  items() {
+    const s = this.save, T = TABS[this.tab].id;
+    const tag = (owned, mounted, price) => mounted ? 'Montado' : owned ? 'Comprado' : yen(price);
+    if (T === 'car') return CAR_IDS.map(id => ({ key: id, name: CARS[id].name, info: CARS[id].info, tag: s.car === id ? 'Tu coche' : s.carsOwned.includes(id) ? 'En propiedad' : yen(CARS[id].price) }));
+    if (T === 'turbo') return [0, 1, 2, 3].map(l => ({ key: l, name: turboName(l), info: TURBO_INFO[l], tag: tag(s.turbosOwned.includes(l), s.turboLevel === l, TURBO_PRICES[l]) }));
+    if (T === 'exhaust') return EXHAUSTS.map((e, l) => ({ key: l, name: e.name, info: e.info, tag: tag(s.exhaustsOwned.includes(l), s.exhaustLevel === l, e.price) }));
+    if (T === 'rims') return RIM_IDS.map(id => ({ key: id, name: RIMS[id].name, info: id === CARS[s.car].rim ? 'Llantas de serie de este coche.' : 'Llantas de aleación ligera.', tag: tag(s.rimsOwned.includes(id), s.rim === id, id === CARS[s.car].rim ? 0 : RIMS[id].price) }));
+    return TRIM_IDS.map(id => ({ key: id, name: TRIMS[id].name, info: 'Asientos, salpicadero y costuras.', tag: tag(s.trimsOwned.includes(id), s.trim === id, TRIMS[id].price) }));
+  }
+  current() {
+    const s = this.save, T = TABS[this.tab].id;
+    return { car: s.car, turbo: s.turboLevel, exhaust: s.exhaustLevel, rims: s.rim, trim: s.trim }[T];
+  }
 
-  confirm() {
-    const r = buyOrEquipTurbo(this.save, this.sel);
-    this.msg = r.ok ? (r.spent ? `Comprado: ${turboName(this.sel)} (−${yen(r.spent)}). Partida guardada.` : `Montado: ${turboName(this.sel)}. Partida guardada.`) : r.reason;
-    this.lastResult = r;
-    if (r.ok) this.onChange?.(this.save);
+  setTab(i) {
+    this.tab = (i + TABS.length) % TABS.length;
+    const list = this.items();
+    this.sel = Math.max(0, list.findIndex(it => it.key === this.current()));
+    this.view = TABS[this.tab].view; this.msg = '';
+    this.yaw = { car: -0.7, engine: -0.7, rear: 2.6, wheel: 1.1, interior: 0 }[this.view];
+    this.pitch = { car: 0.3, engine: 0.78, rear: 0.25, wheel: 0.12, interior: 0.2 }[this.view];
+    this.preview();
+  }
+  nextTab(d) { if (this.active) this.setTab(this.tab + d); }
+
+  // Muestra en el coche lo seleccionado (sin comprar).
+  preview() {
+    const T = TABS[this.tab].id, key = this.items()[this.sel]?.key, s = this.save;
+    if (T === 'car') this.setCar(key, this.carOpts(key));
+    else {
+      const over = T === 'turbo' ? { turbo: key } : T === 'exhaust' ? { exhaust: key } : T === 'rims' ? { rim: key } : T === 'trim' ? { trim: key } : {};
+      if (this.carId !== s.car || T === 'rims' || this.lastPreviewTab === 'rims') this.setCar(s.car, this.carOpts(s.car, over));
+      if (T === 'turbo') this.engine.setTurbo(key);
+      if (T === 'exhaust') this.car.setExhaust(key);
+      if (T === 'trim') this.cockpit.setDesign(this.car.design, key);
+    }
+    this.cockpit.group.visible = this.view === 'interior';
+    this.car.cabin.visible = this.view !== 'interior';
+    this.lastPreviewTab = T;
     this.refresh();
   }
 
+  move(d) { const n = this.items().length; this.sel = (this.sel + d + n) % n; this.msg = ''; this.preview(); }
+
+  // Color de llanta (pestaña Llantas): gratis.
+  color(d) {
+    if (!this.active || TABS[this.tab].id !== 'rims') return;
+    const s = this.save, i = RIM_COLORS.findIndex(c => c.hex === s.rimColor);
+    const next = RIM_COLORS[(i + d + RIM_COLORS.length) % RIM_COLORS.length];
+    setRimColor(s, next.hex); this.msg = `Color de llanta: ${next.name}. Partida guardada.`;
+    this.onChange?.(s); this.preview();
+  }
+
+  confirm() {
+    const T = TABS[this.tab].id, it = this.items()[this.sel], s = this.save;
+    const fn = { car: buyOrSelectCar, turbo: buyOrEquipTurbo, exhaust: buyOrEquipExhaust, rims: buyOrEquipRim, trim: buyOrEquipTrim }[T];
+    // Las llantas de serie de cada coche son gratis.
+    if (T === 'rims' && it.key === CARS[s.car].rim && !s.rimsOwned.includes(it.key)) s.rimsOwned.push(it.key);
+    const r = fn(s, it.key);
+    this.msg = r.ok ? (r.spent ? `Comprado: ${it.name} (−${yen(r.spent)}). Partida guardada.` : `${T === 'car' ? 'Ahora conduces' : 'Montado'}: ${it.name}. Partida guardada.`) : r.reason;
+    this.lastResult = r;
+    if (r.ok) this.onChange?.(s);
+    this.preview();
+  }
+
+  statsHtml() {
+    const s = this.save, T = TABS[this.tab].id, key = this.items()[this.sel]?.key;
+    const cls = (a, b, lowerBetter) => (lowerBetter ? b < a : b > a) ? 'up' : (lowerBetter ? b > a : b < a) ? 'down' : '';
+    if (!this.perfFn) return '';
+    const now = this.perfFn(s.car, s.turboLevel, s.exhaustLevel);
+    if (T === 'car') {
+      const u = upgradesOf(s, key), c = CARS[key], p = this.perfFn(key, u.turboLevel, u.exhaustLevel);
+      return `<div>Peso <b>${c.mass} kg</b> · ${DRIVE_NAMES[c.drive]}</div>
+        <div>Potencia <b class="${cls(now.hp, p.hp)}">${p.hp} CV</b> · 0-100 <b class="${cls(now.t100, p.t100, true)}">${p.t100} s</b></div>
+        <div>Agarre <b>${Math.round(c.grip * 100)}%</b> · Corte <b>${c.engine.redline} rpm</b></div>`;
+    }
+    if (T === 'turbo' || T === 'exhaust') {
+      const p = T === 'turbo' ? this.perfFn(s.car, key, s.exhaustLevel) : this.perfFn(s.car, s.turboLevel, key);
+      return `<div>Potencia <b>${now.hp} CV</b> → <b class="${cls(now.hp, p.hp)}">${p.hp} CV</b></div>
+        <div>0-100 km/h <b>${now.t100} s</b> → <b class="${cls(now.t100, p.t100, true)}">${p.t100} s</b></div>`;
+    }
+    return `<div>${CARS[s.car].name}</div>`;
+  }
+
   refresh() {
-    const s = this.save, owned = s.turbosOwned || [0];
+    const s = this.save;
+    document.getElementById('gTabs').innerHTML = TABS.map((t, i) => `<button class="gTab${i === this.tab ? ' on' : ''}" data-t="${i}">${t.name}</button>`).join('');
+    document.querySelectorAll('.gTab').forEach(el => { el.onclick = () => this.setTab(+el.dataset.t); });
     document.getElementById('gMoney').textContent = yen(s.money);
-    document.getElementById('gList').innerHTML = [0, 1, 2, 3].map(l => {
-      const tag = s.turboLevel === l ? 'Montado' : owned.includes(l) ? 'Comprado' : yen(TURBO_PRICES[l]);
-      return `<div class="gItem${l === this.sel ? ' sel' : ''}" data-l="${l}"><b>${turboName(l)}</b><span>${tag}</span><p>${TURBO_INFO[l]}</p></div>`;
-    }).join('');
-    document.querySelectorAll('.gItem').forEach(el => { el.onclick = () => { this.sel = +el.dataset.l; this.engine.setTurbo(this.sel); this.msg = ''; this.refresh(); }; });
-    const cur = this.perf?.[s.turboLevel], nxt = this.perf?.[this.sel];
-    document.getElementById('gStats').innerHTML = cur && nxt ? `
-      <div>Potencia <b>${cur.hp} CV</b> → <b class="${nxt.hp > cur.hp ? 'up' : nxt.hp < cur.hp ? 'down' : ''}">${nxt.hp} CV</b></div>
-      <div>0-100 km/h <b>${cur.t100} s</b> → <b class="${nxt.t100 < cur.t100 ? 'up' : nxt.t100 > cur.t100 ? 'down' : ''}">${nxt.t100} s</b></div>` : 'Midiendo prestaciones…';
-    const b = document.getElementById('gBuy');
-    b.textContent = s.turboLevel === this.sel ? 'Montado' : owned.includes(this.sel) ? 'Montar (gratis)' : `Comprar ${yen(TURBO_PRICES[this.sel])}`;
-    b.disabled = s.turboLevel === this.sel;
+    const list = this.items();
+    document.getElementById('gList').innerHTML = list.map((it, i) => `<div class="gItem${i === this.sel ? ' sel' : ''}" data-i="${i}"><b>${esc(it.name)}</b><span>${esc(it.tag)}</span><p>${esc(it.info)}</p></div>`).join('');
+    document.querySelectorAll('.gItem').forEach(el => { el.onclick = () => { this.sel = +el.dataset.i; this.msg = ''; this.preview(); }; });
+    const rims = TABS[this.tab].id === 'rims';
+    document.getElementById('gColors').innerHTML = rims ? '<div class="gLabel">Color (gratis):</div>' + RIM_COLORS.map((c, i) => `<button class="gSw${(s.rimColor ?? -1) === c.hex ? ' on' : ''}" data-c="${i}" title="${c.name}" style="background:#${c.hex.toString(16).padStart(6, '0')}"></button>`).join('') : '';
+    document.querySelectorAll('.gSw').forEach(el => { el.onclick = () => { setRimColor(s, RIM_COLORS[+el.dataset.c].hex); this.msg = `Color de llanta: ${RIM_COLORS[+el.dataset.c].name}. Partida guardada.`; this.onChange?.(s); this.preview(); }; });
+    document.getElementById('gStats').innerHTML = this.statsHtml();
+    const it = list[this.sel], b = document.getElementById('gBuy');
+    const mounted = it.tag === 'Montado' || it.tag === 'Tu coche';
+    b.textContent = mounted ? (TABS[this.tab].id === 'car' ? 'Es tu coche' : 'Montado') : /^¥/.test(it.tag) && it.tag !== '¥0' ? `Comprar ${it.tag}` : TABS[this.tab].id === 'car' ? 'Conducir este' : 'Montar (gratis)';
+    b.disabled = mounted;
     document.getElementById('gMsg').textContent = this.msg || '';
   }
 
   update(dt, pad) {
     this.t += dt;
-    this.hood = Math.min(1, this.hood + dt * 1.2);
+    const v = this.view;
+    this.hood = v === 'engine' ? Math.min(1, this.hood + dt * 1.2) : Math.max(0, this.hood - dt * 2);
     this.car.setHood(1 - (1 - this.hood) ** 3);
-    if (!this.dragging) this.yaw += dt * 0.12 + (pad?.axes?.[2] || 0) * dt * 2;
-    const car = this.view === 'car';
-    if (car) this.car.setHood(0);
-    const target = car ? new THREE.Vector3(0, 0.6, 0) : new THREE.Vector3(-0.1, 0.62, 1.45); // coche entero o centro del vano motor
-    const dist = car ? this.dist * 1.75 : this.dist, pitch = car ? Math.min(this.pitch, 0.45) : this.pitch;
+    if (!this.dragging && v !== 'interior') this.yaw += dt * 0.12 + (pad?.axes?.[2] || 0) * dt * 2;
+    let target, dist = this.dist, pitch = this.pitch;
+    if (v === 'engine') target = new THREE.Vector3(-0.1, 0.62, 1.45);
+    else if (v === 'car') { target = new THREE.Vector3(0, 0.6, 0); dist *= 1.75; pitch = Math.min(pitch, 0.5); }
+    else if (v === 'rear') { target = new THREE.Vector3(0, 0.35, -2.0); dist *= 0.9; pitch = Math.min(pitch, 0.5); }
+    else if (v === 'wheel') { target = new THREE.Vector3(0.8, 0.35, 1.3); dist *= 0.55; pitch = Math.min(pitch, 0.4); }
+    if (v === 'interior') {
+      // Desde el asiento del copiloto mirando al puesto del conductor.
+      this.camera.position.set(0.3, 0.58 + 0.55, -0.75);
+      this.camera.lookAt(-0.35, 0.58 + 0.25, 0.4);
+      return;
+    }
     const h = Math.cos(pitch) * dist;
     this.camera.position.set(target.x + Math.sin(this.yaw) * h, target.y + Math.sin(pitch) * dist, target.z + Math.cos(this.yaw) * h);
     this.camera.lookAt(target);
@@ -151,7 +260,7 @@ export class Garage {
   render() { this.composer.render(); }
   resize(w, h, cw, ch) {
     this.composer.setSize(w, h); this.camera.aspect = cw / ch;
-    // El panel ocupa la derecha: desplaza la imagen para centrar el motor en el hueco libre.
+    // El panel ocupa la derecha: desplaza la imagen para centrar el coche en el hueco libre.
     const panel = Math.min(392, cw * 0.9);
     if (cw > 700) this.camera.setViewOffset(cw, ch, panel / 2, 0, cw, ch); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();

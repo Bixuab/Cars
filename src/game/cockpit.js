@@ -3,18 +3,11 @@
 // y a la tapicería elegida. Conducción a la derecha (Japón): el conductor va en x = -0.38.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TRIMS } from '../sim/parts.js';
+export { TRIMS };
 
 export const DRIVER_X = -0.38;
 export const EYE = new THREE.Vector3(DRIVER_X, 0.53, -0.47);
-
-// Tapicerías: colores y material de asientos, inserto central, salpicadero y costuras.
-export const TRIMS = {
-  negro: { name: 'Tela negra', seat: 0x1c1b20, insert: 0x2a2930, dash: 0x22212a, accent: 0x55535e, rough: 0.95, price: 0 },
-  rojo: { name: 'Tela roja deportiva', seat: 0x1c1b20, insert: 0x9a1a24, dash: 0x22212a, accent: 0xc02030, rough: 0.95, price: 8000 },
-  alcantara: { name: 'Alcántara gris', seat: 0x3a3a40, insert: 0x4a4a52, dash: 0x2c2c33, accent: 0x7a7a86, rough: 1.0, price: 15000 },
-  cuero: { name: 'Cuero marrón', seat: 0x5a3220, insert: 0x6e4028, dash: 0x2a221e, accent: 0xb07a4a, rough: 0.55, price: 22000 },
-  neon: { name: 'Cuero blanco y neón', seat: 0xd8d6d0, insert: 0xeeece6, dash: 0x1a1a22, accent: 0xff3fd0, rough: 0.5, price: 35000 },
-};
 
 // Leve emisivo: de noche el interior se intuye (luz del cuadro).
 const mat = (c, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, emissive: c, emissiveIntensity: 0.35, ...e });

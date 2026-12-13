@@ -5,7 +5,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node tests/drive.test.mjs && node tests/mission.test.mjs && node tests/garage.test.mjs"
+    "test": "node tests/drive.test.mjs && node tests/mission.test.mjs && node tests/garage.test.mjs && node tests/cars.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

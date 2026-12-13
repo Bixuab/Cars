@@ -18,6 +18,8 @@ import { loadGame, saveGame } from './game/save.js';
 import { rng } from './game/textures.js';
 import { Garage } from './game/garage.js';
 import { measure } from './sim/perf.js';
+import { normalizeSave } from './sim/shop.js';
+import { EXHAUSTS } from './sim/parts.js';
 
 // Factor de pixelado: se renderiza a 1/PIXEL de la resolución y se amplía sin suavizar.
 const PIXEL = 2.5;
@@ -47,12 +49,13 @@ async function boot() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  const car = new CarPhysics(RAPIER, world, city.spawn, city.spawnYaw);
+  const save0 = normalizeSave(loadGame());
+  const car = new CarPhysics(RAPIER, world, city.spawn, city.spawnYaw, save0.car);
   initCarEnv(renderer);
-  const save0 = loadGame();
-  let model = buildCar(save0.car || 'kaze');
+  const carOpts = sv => ({ rim: sv.rim, rimColor: sv.rimColor ?? undefined, exhaust: sv.exhaustLevel });
+  let model = buildCar(save0.car, carOpts(save0));
   scene.add(model.root);
-  const cockpit = buildCockpit(model.design, save0.trim || 'negro');
+  const cockpit = buildCockpit(model.design, save0.trim);
   model.root.add(cockpit.group);
   // Cambia el modelo visible (el garaje lo usa al elegir coche).
   const swapCar = (id, opts) => {
@@ -86,15 +89,24 @@ async function boot() {
 
   // ---------- Garaje ----------
   car.engine.turboLevel = save.turboLevel;
+  car.engine.powerMult = EXHAUSTS[save.exhaustLevel]?.power ?? 1;
+  audio.exhaustLevel = save.exhaustLevel;
   const GARAGE = { x: city.spawn.x, z: city.spawn.z + 30 };
   const markGarage = new Marker(scene, 0xff9a2a); markGarage.show(GARAGE);
   const garage = new Garage(renderer, low());
   garage.resize(low().w, low().h, innerWidth, innerHeight);
-  let perf = null;
+  const perfCache = {};
+  const perfFn = (id, t, ex) => perfCache[`${id}|${t}|${ex}`] ??= measure(RAPIER, t, id, ex);
   const inGarageZone = () => { const q = car.body.translation(); return Math.hypot(q.x - GARAGE.x, q.z - GARAGE.z) < 7 && Math.abs(car.speed) < 1.2; };
   const openGarage = () => {
-    perf = perf || [0, 1, 2, 3].map(l => measure(RAPIER, l));
-    garage.open(save, perf, sv => { car.engine.turboLevel = sv.turboLevel; missions.money = sv.money; phone.setMoney(sv.money); saveGame(sv); audio.cash(); });
+    garage.open(save, perfFn, sv => {
+      if (car.carId !== sv.car) car.setCar(sv.car);
+      car.engine.turboLevel = sv.turboLevel;
+      car.engine.powerMult = EXHAUSTS[sv.exhaustLevel]?.power ?? 1;
+      audio.exhaustLevel = sv.exhaustLevel;
+      swapCar(sv.car, { ...carOpts(sv), trim: sv.trim });
+      missions.money = sv.money; phone.setMoney(sv.money); saveGame(sv); audio.cash();
+    });
   };
   garage.onExit = () => { garage.close(); car.reset(); garageWait = 0; };
   input.onPress.Escape = () => { if (garage.active) garage.onExit(); };
@@ -106,7 +118,9 @@ async function boot() {
   let firstPerson = true;
   const shiftUp = () => { if (car.engine.mode === 'manual' && !car.engine.shiftUp(car.speed)) audio.deny(); };
   const shiftDown = () => { if (car.engine.mode === 'manual' && !car.engine.shiftDown(car.speed)) audio.deny(); };
-  input.onPress.KeyE = shiftUp; input.onPress.KeyQ = shiftDown;
+  input.onPress.KeyE = () => garage.active ? garage.nextTab(1) : shiftUp();
+  input.onPress.KeyQ = () => garage.active ? garage.nextTab(-1) : shiftDown();
+  input.onPress.ArrowLeft = () => garage.color(-1); input.onPress.ArrowRight = () => garage.color(1);
   const toggleMode = () => { car.engine.mode = car.engine.mode === 'auto' ? 'manual' : 'auto'; };
   input.onPress.KeyM = toggleMode;
   input.touchActions = { up: shiftUp, down: shiftDown, mode: toggleMode };

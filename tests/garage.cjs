@@ -19,7 +19,9 @@ const { chromium } = require('playwright');
   await p.screenshot({ path: `${out}/05-zona-garaje.png` });
   await p.waitForFunction('__game.garage.active', null, { timeout: 5000 }).catch(() => {});
   ok.push([`entra al garaje parándose en la zona (a ${d.toFixed(1)} m)`, await ev('__game.garage.active')]);
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(800);
+  await p.screenshot({ path: `${out}/05-garaje-coche.png` });
+  await p.keyboard.press('KeyE'); await p.waitForTimeout(1500); // pestaña Turbo
   await p.screenshot({ path: `${out}/05-garaje-motor-serie.png` });
   const save = () => ev("JSON.parse(localStorage.getItem('tokyodrop.save.v1'))");
   const key = async (k, n = 1) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k); await p.waitForTimeout(150); } };

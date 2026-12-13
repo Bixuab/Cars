@@ -33,3 +33,10 @@ body.in-garage #hud > *:not(#fps){display:none}
 #gBtns button:disabled{opacity:.5;cursor:default}
 #gExit{border-color:#ff4fd8!important;background:#2a1020!important}
 #garage small{opacity:.6}
+#gTabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px}
+.gTab{flex:1 1 auto;min-height:36px;padding:0 8px;font:bold 12px monospace;color:#ccc;background:#15131f;border:2px solid #333;border-radius:8px;cursor:pointer}
+.gTab.on{color:#fff;border-color:#ff4fd8;background:#2a1020}
+#gColors{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+.gLabel{width:100%;opacity:.75}
+.gSw{width:36px;height:36px;border-radius:50%;border:3px solid #222;cursor:pointer}
+.gSw.on{border-color:#3ff0ff}

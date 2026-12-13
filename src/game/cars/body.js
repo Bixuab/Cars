@@ -198,7 +198,9 @@ export function buildBody(d, color, env) {
   const darkBox = (w, h, dd, px, py, pz, parent = exterior) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), dark); o.position.set(px, py, pz); parent.add(o); return o; };
   darkBox(2 * (hw - fw) + 0.04, 0.04, hoodFront - cut, 0, -0.2, (hoodFront + cut) / 2);
   darkBox(2 * hw - 0.42, 0.55, d.archR * 2 - 0.04, 0, -0.12, d.wheels.z[1]); // paso de rueda trasero (el delantero lo cierran las paredes del vano)
-  for (const s of [1, -1]) darkBox(0.03, 0.5, hoodFront - cut, s * (hw - fw - 0.02), 0.0, (hoodFront + cut) / 2); // paredes interiores del vano
+  // Paredes interiores del vano: siguen la línea del capó por debajo (no asoman por fuera).
+  const wallPoly = [[cut, -0.25], ...hoodLine.map(([z, y]) => [z, y - 0.04]), [hoodFront, -0.25]];
+  for (const s of [1, -1]) { const x = s * (hw - fw - 0.02); mesh(extrudeSide(d, wallPoly, x - 0.012, x + 0.012, { bevel: 0.004, deform: false }), dark); }
   darkBox(2 * hw - 0.2, 0.03, d.length[0] - d.length[1] - 0.4, 0, d.sill + 0.02, (d.length[0] + d.length[1]) / 2); // bajos
   darkBox(2 * (hw - door), 0.03, cut - cabBack, 0, -0.16, (cut + cabBack) / 2); // suelo del habitáculo
   darkBox(2 * (hw - door), d.belt[0][1] + 0.1, 0.03, 0, (d.belt[0][1] - 0.2) / 2, cut - 0.01); // cortafuegos

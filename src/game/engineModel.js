@@ -64,7 +64,7 @@ export function buildEngine() {
   add(new THREE.BoxGeometry(1.04, 0.34, 0.04), [black, black, black, black, fins, black], 0, -0.02, 1.9);
   add(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 18).rotateX(Math.PI / 2), black, 0.04, -0.02, 1.86);
   for (let i = 0; i < 5; i++) { const b = add(new THREE.BoxGeometry(0.12, 0.03, 0.006), m(0x2a2a30), 0.04, -0.02, 1.845); b.rotation.z = i * Math.PI * 2 / 5; b.translateX(0.07); }
-  add(tube([[0.3, 0.12, 1.88], [0.22, 0.2, 1.78], [0.1, 0.24, 1.66]], 0.022, 14), rubber);                  // manguito superior
+  add(tube([[0.3, 0.1, 1.88], [0.22, 0.14, 1.78], [0.1, 0.18, 1.66]], 0.022, 14), rubber);                  // manguito superior
   add(tube([[-0.3, -0.12, 1.88], [-0.2, -0.17, 1.75], [-0.05, -0.15, 1.66]], 0.022, 14), rubber);
 
   // Batería con bornes, depósitos, servofreno, caja de fusibles y copelas.
@@ -90,8 +90,8 @@ export function buildEngine() {
     turboGroup.clear();
     const T = (geo, mat, x, y, z) => add(geo, mat, x, y, z, turboGroup);
     if (level === 0) { // caja del filtro de aire de serie y tubo de goma
-      T(rbox(0.24, 0.12, 0.3, 0.03), black, 0.38, 0.22, 1.82);
-      T(tube([[0.38, 0.22, 1.67], [0.42, 0.17, 1.6], [0.42, 0.13, 1.7]], 0.04, 10), rubber, 0, 0, 0);
+      T(rbox(0.22, 0.1, 0.26, 0.03), black, 0.36, 0.06, 1.62);
+      T(tube([[0.36, 0.08, 1.5], [0.4, 0.1, 1.45], [0.42, 0.13, 1.6]], 0.035, 10), rubber, 0, 0, 0);
       return;
     }
     const L = looks[level], k = L.scale;
@@ -105,14 +105,14 @@ export function buildEngine() {
     // Tubería de presión: del compresor, por delante del motor, a la mariposa (o al intercooler).
     const pipe = L.ic
       ? [[tx, ty, tz + 0.24 * k], [-0.4, 0.0, 1.78], [-0.42, -0.08, 1.97]]
-      : [[tx, ty, tz + 0.24 * k], [-0.3, 0.2, 1.76], [0.2, 0.24, 1.78], [0.42, 0.14, 1.72]];
+      : [[tx, ty, tz + 0.24 * k], [-0.3, 0.1, 1.74], [0.2, 0.12, 1.74], [0.42, 0.13, 1.7]];
     T(tube(pipe, 0.03 * k, 20), L.housing, 0, 0, 0);
     if (L.ic) {
       T(tube([[0.42, -0.08, 1.97], [0.45, 0.06, 1.82], [0.42, 0.13, 1.72]], 0.03 * k, 16), L.housing, 0, 0, 0);
       T(new THREE.BoxGeometry(0.95, 0.2 * k, 0.05), [steel, steel, steel, steel, fins, steel], 0, -0.1, 1.97); // intercooler frontal
     }
     T(new THREE.CylinderGeometry(0.06 * k, 0.07 * k, 0.13, 14).rotateZ(Math.PI / 2), m(0x2a2a30, 0.1, 0.8), tx + 0.1, ty + 0.03, tz + 0.3 * k); // filtro cónico
-    if (L.bov) T(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 12), m(0xff3f6a, 0.4, 0.4), 0.05, 0.25, 1.78); // válvula de descarga
+    if (L.bov) T(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 12), m(0xff3f6a, 0.4, 0.4), 0.05, 0.15, 1.74); // válvula de descarga
   }
   setTurbo(0);
   return { group: g, setTurbo };

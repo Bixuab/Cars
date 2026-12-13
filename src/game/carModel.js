@@ -115,11 +115,25 @@ export function buildCar(designId = 'kaze', opts = {}) {
   add(new THREE.PlaneGeometry(0.34, 0.17), plateMat, 0, -0.08, zr - 0.035).rotation.y = Math.PI;
   add(new THREE.PlaneGeometry(0.34, 0.17), plateMat, 0, -0.2, zt + 0.0);
   add(new THREE.BoxGeometry(2 * xAt(-0.36, d.tail.low[0]) - 0.3, 0.08, 0.2), black, 0, -0.38, d.tail.low[0] + 0.1); // difusor
-  for (const [x, k] of d.exhaust) {
-    const e = add(new THREE.CylinderGeometry(0.038 * k, 0.04 * k, 0.16, 14, 1, true).rotateX(Math.PI / 2), chrome, x * (hw / 0.87), -0.36, d.tail.low[0] - 0.02);
-    e.material = new THREE.MeshPhysicalMaterial({ color: 0xc8c8d0, metalness: 1, roughness: 0.25, side: THREE.DoubleSide, envMap: env });
-    add(new THREE.CircleGeometry(0.03 * k, 12), black, x * (hw / 0.87), -0.36, d.tail.low[0] + 0.02).rotation.y = Math.PI;
+  // Escape: 0 de serie (salida del diseño), 1 doble, 2 doble ancho, 3 cuádruple de titanio con silencioso visible.
+  const exhaustGroup = new THREE.Group(); exterior.add(exhaustGroup);
+  const zx = d.tail.low[0];
+  function setExhaust(level = 0) {
+    exhaustGroup.clear();
+    const ti = level === 3;
+    const tipMat = new THREE.MeshPhysicalMaterial({ color: ti ? 0x6a7ad0 : 0xc8c8d0, metalness: 1, roughness: ti ? 0.3 : 0.22, side: THREE.DoubleSide, envMap: env, iridescence: ti ? 1 : 0, iridescenceIOR: 1.6 });
+    const tips = level === 0 ? d.exhaust.map(([x, k]) => [x * (hw / 0.87), k])
+      : level === 3 ? [[-0.62, 1.15], [-0.46, 1.15], [0.46, 1.15], [0.62, 1.15]]
+      : [[-0.55, level === 2 ? 1.45 : 1.15], [0.55, level === 2 ? 1.45 : 1.15]];
+    for (const [x, k] of tips) {
+      const e = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * k, 0.042 * k, 0.18, 16, 1, true).rotateX(Math.PI / 2), tipMat); e.position.set(x, -0.37, zx - 0.02); exhaustGroup.add(e);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.032 * k, 14), black); hole.position.set(x, -0.37, zx + 0.03); hole.rotation.y = Math.PI; exhaustGroup.add(hole);
+    }
+    if (level >= 2) { // silencioso trasero visible bajo el paragolpes
+      const muff = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.7, 4, 12).rotateZ(Math.PI / 2), tipMat); muff.position.set(0, -0.4, zx + 0.22); exhaustGroup.add(muff);
+    }
   }
+  setExhaust(opts.exhaust || 0);
 
   // ---------- Alerón ----------
   if (d.spoiler === 'wing') {
@@ -178,5 +192,5 @@ export function buildCar(designId = 'kaze', opts = {}) {
   setPopups(pop);
   const hoodClosed = body.hood.rotation.x;
   const setHood = open => { body.hood.rotation.x = hoodClosed - open * 1.05; };
-  return { root, exterior, cabin, wheels, tailLight, lights, setHood, setPopups, design: d, headMat: head, paint: body.mats, rimMats };
+  return { root, exterior, cabin, wheels, tailLight, lights, setHood, setPopups, setExhaust, design: d, headMat: head, paint: body.mats, rimMats };
 }

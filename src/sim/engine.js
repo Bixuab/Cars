@@ -20,6 +20,7 @@ export class Engine {
   constructor(spec = {}) {
     this.spec = { idle: 900, redline: 7200, peakTorque: 230, peakRpm: 5000, ...spec };
     this.turboLevel = 0;
+    this.powerMult = 1;     // escape: un poco más de potencia
     this.rpm = this.spec.idle;
     this.gear = 1;          // 1..6, -1 = marcha atrás
     this.shiftTimer = 0;    // tiempo sin fuerza mientras cambia
@@ -66,7 +67,7 @@ export class Engine {
 
   torque(rpm) {
     const t = TURBO_LEVELS[this.turboLevel];
-    return this.baseTorque(rpm) * (1 + t.boost * this.boost);
+    return this.baseTorque(rpm) * (1 + t.boost * this.boost) * this.powerMult;
   }
 
   ratio() {

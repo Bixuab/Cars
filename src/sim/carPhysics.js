@@ -1,6 +1,7 @@
 // Física del coche con el controlador de vehículos de Rapier (raycast).
 // Convención: el coche mira hacia +Z local, +Y arriba, la derecha del conductor es -X.
 import { Engine } from './engine.js';
+import { CARS } from './parts.js';
 
 export const CAR_DIMS = {
   half: { x: 0.86, y: 0.32, z: 2.05 },
@@ -15,21 +16,35 @@ export const CAR_DIMS = {
   ],
 };
 
-const MASS = 1200;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class CarPhysics {
-  constructor(RAPIER, world, spawn = { x: 0, y: 1, z: 0 }, yaw = 0) {
+  constructor(RAPIER, world, spawn = { x: 0, y: 1, z: 0 }, yaw = 0, carId = 'kaze') {
     this.R = RAPIER;
     this.world = world;
     this.engine = new Engine();
     this.steer = 0;
     this.spawn = spawn; this.spawnYaw = yaw;
+    this.input = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
+    this.speed = 0;
+    this.setCar(carId);
+  }
 
-    const d = CAR_DIMS;
+  // Crea (o vuelve a crear) la carrocería física con los datos del coche: peso, ruedas, tracción y agarre.
+  setCar(carId) {
+    const RAPIER = this.R, world = this.world;
+    const spec = this.spec = CARS[carId] || CARS.kaze;
+    this.carId = CARS[carId] ? carId : 'kaze';
+    const keep = this.body ? { p: this.body.translation(), q: this.body.rotation() } : null;
+    if (this.vc) world.removeVehicleController(this.vc);
+    if (this.body) world.removeRigidBody(this.body);
+    this.engine.spec = { idle: 900, redline: 7200, peakTorque: 230, peakRpm: 5000, ...spec.engine };
+    const d = this.dims = { ...CAR_DIMS, wheelRadius: spec.wheelRadius, wheels: CAR_DIMS.wheels.map(w => ({ ...w, x: Math.sign(w.x) * spec.wheelX })) };
+    const MASS = spec.mass;
+    const p = keep?.p || this.spawn, yaw = this.spawnYaw;
     this.body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic().setTranslation(spawn.x, spawn.y, spawn.z)
-        .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
+        .setRotation(keep?.q || { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
         .setAngularDamping(0.8).setLinearDamping(0.02).setCanSleep(false)
     );
     const { x: hx, y: hy, z: hz } = d.half;
@@ -41,22 +56,20 @@ export class CarPhysics {
           { x: 0, y: 0, z: 0, w: 1 }),
       this.body
     );
-
     const vc = this.vc = world.createVehicleController(this.body);
     vc.indexUpAxis = 1;
     vc.setIndexForwardAxis = 2;
+    const k = MASS / 1200; // suspensión proporcional al peso
     d.wheels.forEach((w, i) => {
       vc.addWheel({ x: w.x, y: 0, z: w.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, d.restLength, d.wheelRadius);
-      vc.setWheelSuspensionStiffness(i, 32);
-      vc.setWheelSuspensionCompression(i, 3.2);
-      vc.setWheelSuspensionRelaxation(i, 4.2);
+      vc.setWheelSuspensionStiffness(i, 32 * k);
+      vc.setWheelSuspensionCompression(i, 3.2 * k);
+      vc.setWheelSuspensionRelaxation(i, 4.2 * k);
       vc.setWheelMaxSuspensionTravel(i, 0.22);
-      vc.setWheelMaxSuspensionForce(i, 60000);
-      vc.setWheelFrictionSlip(i, w.front ? 1.6 : 1.5);
+      vc.setWheelMaxSuspensionForce(i, 60000 * k);
+      vc.setWheelFrictionSlip(i, (w.front ? 1.6 : 1.5) * spec.grip);
       vc.setWheelSideFrictionStiffness(i, 1.0);
     });
-    this.input = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
-    this.speed = 0;
   }
 
   // Velocidad (m/s) proyectada sobre el eje delantero del coche.
@@ -74,7 +87,7 @@ export class CarPhysics {
   }
 
   step(dt) {
-    const inp = this.input, d = CAR_DIMS, vc = this.vc;
+    const inp = this.input, d = this.dims, vc = this.vc, spec = this.spec;
     const speed = this.speed = this.forwardSpeed();
     const kmh = Math.abs(speed) * 3.6;
 
@@ -96,10 +109,12 @@ export class CarPhysics {
     const brakeForce = brake * 42 + (inp.throttle === 0 && inp.brake === 0 ? 0.8 : 0); // freno motor leve
     d.wheels.forEach((w, i) => {
       vc.setWheelSteering(i, w.front ? this.steer : 0);
-      vc.setWheelEngineForce(i, w.front ? 0 : force / 2); // propulsión trasera
+      // Reparto de fuerza según la tracción: trasera, delantera o total (40/60).
+      const share = spec.drive === 'FWD' ? (w.front ? 0.5 : 0) : spec.drive === 'AWD' ? (w.front ? 0.2 : 0.3) : (w.front ? 0 : 0.5);
+      vc.setWheelEngineForce(i, force * share);
       const hb = !w.front && inp.handbrake ? 30 : 0;
-      vc.setWheelBrake(i, brakeForce + hb);
-      vc.setWheelFrictionSlip(i, w.front ? 1.6 : (inp.handbrake ? 0.95 : 1.5));
+      vc.setWheelBrake(i, brakeForce * (spec.mass / 1150) + hb);
+      vc.setWheelFrictionSlip(i, (w.front ? 1.6 : (inp.handbrake ? 0.95 : 1.5)) * spec.grip);
     });
 
     // Resistencia aerodinámica + rodadura.
@@ -114,7 +129,7 @@ export class CarPhysics {
     if (up < 0.85 && up > -0.2) {
       const q = this.body.rotation();
       const ux = 2 * (q.x * q.y - q.w * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
-      const s = (0.85 - up) * 9000;
+      const s = (0.85 - up) * 9000 * spec.mass / 1150;
       this.body.resetTorques(true);
       this.body.addTorque({ x: uz * s, y: 0, z: -ux * s }, true);
     } else this.body.resetTorques(true);

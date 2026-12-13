@@ -17,7 +17,7 @@ export class Input {
   }
   // Mando (Xbox/PlayStation/Steam Deck vía Gamepad API, distribución estándar). Llamar una vez por fotograma.
   // RT gas · LT freno · stick izq. dirección · B freno de mano · A aceptar · RB/LB marchas · Y cámara · X recolocar · View auto/manual
-  static PAD_PRESS = { 0: 'Enter', 1: 'Escape', 2: 'KeyR', 3: 'KeyC', 4: 'KeyQ', 5: 'KeyE', 8: 'KeyM', 12: 'ArrowUp', 13: 'ArrowDown' };
+  static PAD_PRESS = { 0: 'Enter', 1: 'Escape', 2: 'KeyR', 3: 'KeyC', 4: 'KeyQ', 5: 'KeyE', 8: 'KeyM', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = this.gamepad = [...pads].find(p => p && p.connected);
