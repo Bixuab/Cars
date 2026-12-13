@@ -7,6 +7,8 @@ import { buildWheel } from './cars/wheels.js';
 
 // ---------- Mapa de reflejos (neones de noche) para pintura, cristal y metal ----------
 let ENV = null;
+// Para el estudio de comparación (luz de día): sustituye el mapa de reflejos.
+export function setCarEnv(t) { ENV = t; }
 export function initCarEnv(renderer) {
   if (ENV) return ENV;
   const s = new THREE.Scene();
@@ -55,8 +57,8 @@ export function buildCar(designId = 'kaze', opts = {}) {
 
   // ---------- Frontal: rejilla, toma inferior, faros ----------
   const zt = d.nose.tip[0], ny = d.nose.tip[1];
-  add(new THREE.BoxGeometry(2 * xAt(-0.25, zt - 0.1) - 0.3, 0.12, 0.08), black, 0, -0.26, zt - 0.08);   // toma inferior
-  add(new THREE.BoxGeometry(0.55, 0.06, 0.06), black, 0, ny + 0.02, zt - 0.02);                          // rejilla
+  // Tomas de aire, rejillas y pilotos van dibujados sobre la chapa (cars/body.js); aquí solo piezas con volumen.
+  const sz = (x, y, front = true) => body.surfZ(x, y, front);
   const lights = [], lightPods = [];
   const headPos = [];
   if (d.headlights === 'popup') {
@@ -72,22 +74,21 @@ export function buildCar(designId = 'kaze', opts = {}) {
       add(new THREE.BoxGeometry(0.31, 0.005, 0.17), lensGlass, 0, -0.118, 0.1, pod);
       lightPods.push(pod); headPos.push([x, y0 + 0.08, z0 + 0.1]);
     }
-    for (const s of [1, -1]) add(new THREE.BoxGeometry(0.22, 0.05, 0.03), amber, s * xAt(-0.1, zt - 0.06, 0.7), -0.12, zt - 0.06); // intermitentes en el paragolpes
   } else if (d.headlights === 'slim') {
-    for (const s of [1, -1]) {
-      const z = zt - 0.12, x = s * xAt(0.08, z, 0.72);
-      const g = add(new THREE.BoxGeometry(0.36, 0.06, 0.18), black, x, d.nose.top[1] - 0.04, z - 0.02); g.rotation.y = s * 0.28;
-      const l = add(new THREE.BoxGeometry(0.32, 0.025, 0.02), head, x, d.nose.top[1] - 0.04, z + 0.06); l.rotation.y = s * 0.28;
-      const a = add(new THREE.BoxGeometry(0.1, 0.02, 0.02), amber, x + s * 0.17, d.nose.top[1] - 0.07, z - 0.02); a.rotation.y = s * 0.5;
-      headPos.push([x, d.nose.top[1] - 0.04, z + 0.08]);
+    // Faros finos: dos proyectores por lado dentro de la carcasa dibujada en la chapa.
+    for (const s of [1, -1]) for (const k of [0.52, 0.72]) {
+      const x = s * hw * k, y = ny + 0.07, z = sz(x, y);
+      const p = add(new THREE.CylinderGeometry(0.032, 0.036, 0.03, 20).rotateX(Math.PI / 2), chrome, x, y, z - 0.01);
+      add(new THREE.CircleGeometry(0.026, 20), head, x, y, z + 0.006);
+      if (k === 0.52) headPos.push([x, y, z + 0.03]);
+      void p;
     }
   } else {
     for (const s of [1, -1]) {
-      const z = zt - 0.04, x = s * xAt(0.05, z, 0.64), y = ny + 0.06;
-      const ring = add(new THREE.TorusGeometry(0.085, 0.014, 8, 20), chrome, x, y, z); ring.rotation.y = 0;
-      add(new THREE.CircleGeometry(0.08, 20), head, x, y, z - 0.004);
+      const x = s * hw * 0.64, y = ny + 0.065, z = sz(x, y) - 0.015;
+      add(new THREE.TorusGeometry(0.085, 0.014, 8, 24), chrome, x, y, z);
+      add(new THREE.CircleGeometry(0.08, 24), head, x, y, z - 0.004);
       headPos.push([x, y, z + 0.02]);
-      add(new THREE.BoxGeometry(0.08, 0.04, 0.02), amber, s * xAt(-0.15, z, 0.78), -0.16, z - 0.03);
     }
   }
   for (const [x, y, z] of headPos) {
@@ -98,23 +99,12 @@ export function buildCar(designId = 'kaze', opts = {}) {
 
   // ---------- Trasera: pilotos, matrícula, escapes, difusor ----------
   const zr = d.tail.mid[0], ty = d.tail.top[1] - 0.09;
-  let tailLight;
-  if (d.taillights === 'bar') {
-    tailLight = add(new THREE.BoxGeometry(2 * xAt(ty, zr, 0.9), 0.08, 0.04), tail, 0, ty, zr - 0.005);
-    add(new THREE.BoxGeometry(2 * xAt(ty, zr, 0.9) + 0.02, 0.1, 0.03), black, 0, ty, zr + 0.01);
-  } else if (d.taillights === 'quadBar') {
-    for (const s of [1, -1]) for (const k of [0.82, 0.56]) tailLight = add(new THREE.BoxGeometry(0.24, 0.07, 0.04), tail, s * xAt(ty, zr, k), ty, zr - 0.005);
-    add(new THREE.BoxGeometry(0.5, 0.05, 0.03), black, 0, ty, zr);
-  } else {
-    for (const s of [1, -1]) tailLight = add(new THREE.BoxGeometry(0.12, 0.3, 0.04), tail, s * xAt(ty, zr, 0.86), ty - 0.06, zr - 0.005);
-  }
-  // Un único material para todos los pilotos: main.js sube su brillo al frenar.
-  tailLight.material = tail;
-  for (const s of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.04, 0.02), amber, s * xAt(-0.05, zr, 0.8), -0.1, zr - 0.02);
+  // Pilotos dibujados en la chapa con mapa de emisión: main.js sube su brillo al frenar.
+  const tailLight = { material: body.tailMat };
+  void ty; void tail; void amber; void lensGlass; void zr;
   const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(opts.plate || '23-45'), roughness: 0.5, emissive: 0x333333 });
-  add(new THREE.PlaneGeometry(0.34, 0.17), plateMat, 0, -0.08, zr - 0.035).rotation.y = Math.PI;
-  add(new THREE.PlaneGeometry(0.34, 0.17), plateMat, 0, -0.2, zt + 0.0);
-  add(new THREE.BoxGeometry(2 * xAt(-0.36, d.tail.low[0]) - 0.3, 0.08, 0.2), black, 0, -0.38, d.tail.low[0] + 0.1); // difusor
+  add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.09, sz(0.17, -0.09, false) - 0.004).rotation.y = Math.PI;
+  add(new THREE.PlaneGeometry(0.33, 0.165), plateMat, 0, -0.115, sz(0.17, -0.115) + 0.004);
   // Escape: 0 de serie (salida del diseño), 1 doble, 2 doble ancho, 3 cuádruple de titanio con silencioso visible.
   const exhaustGroup = new THREE.Group(); exterior.add(exhaustGroup);
   const zx = d.tail.low[0];
@@ -126,8 +116,9 @@ export function buildCar(designId = 'kaze', opts = {}) {
       : level === 3 ? [[-0.62, 1.15], [-0.46, 1.15], [0.46, 1.15], [0.62, 1.15]]
       : [[-0.55, level === 2 ? 1.45 : 1.15], [0.55, level === 2 ? 1.45 : 1.15]];
     for (const [x, k] of tips) {
-      const e = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * k, 0.042 * k, 0.18, 16, 1, true).rotateX(Math.PI / 2), tipMat); e.position.set(x, -0.37, zx - 0.02); exhaustGroup.add(e);
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.032 * k, 14), black); hole.position.set(x, -0.37, zx + 0.03); hole.rotation.y = Math.PI; exhaustGroup.add(hole);
+      const ez = sz(x, -0.34, false) - 0.03;
+      const e = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * k, 0.042 * k, 0.2, 16, 1, true).rotateX(Math.PI / 2), tipMat); e.position.set(x, -0.38, ez + 0.06); exhaustGroup.add(e);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.034 * k, 14), black); hole.position.set(x, -0.38, ez + 0.08); hole.rotation.y = Math.PI; exhaustGroup.add(hole);
     }
     if (level >= 2) { // silencioso trasero visible bajo el paragolpes
       const muff = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.7, 4, 12).rotateZ(Math.PI / 2), tipMat); muff.position.set(0, -0.4, zx + 0.22); exhaustGroup.add(muff);
