@@ -25,7 +25,8 @@ export class Minimap {
   }
 
   // p: posición del coche, heading: ángulo (rad) del frente del coche en el plano XZ, target: {x,z,color,name} o null.
-  draw(p, heading, target, garage, t) {
+  // target.path (opcional): puntos de la ruta (carreras) en vez de calcularla. others: [{x,z,color}] (rival).
+  draw(p, heading, target, garage, t, others = []) {
     const c = this.ctx, S = this.size, k = this.scale;
     c.save(); c.clearRect(0, 0, S, S);
     c.beginPath(); c.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); c.clip();
@@ -40,7 +41,7 @@ export class Minimap {
     for (const L of ROAD_LINES) { c.beginPath(); c.moveTo(L, -HALF); c.lineTo(L, HALF); c.stroke(); c.beginPath(); c.moveTo(-HALF, L); c.lineTo(HALF, L); c.stroke(); }
     // Ruta.
     if (target) {
-      const r = gridRoute(p, target);
+      const r = target.path ? [[p.x, p.z], ...target.path.map(q => [q.x, q.z])] : gridRoute(p, target);
       c.strokeStyle = target.color; c.lineWidth = 5 / k; c.lineJoin = 'round'; c.globalAlpha = 0.9;
       c.beginPath(); r.forEach(([x, z], i) => i ? c.lineTo(x, z) : c.moveTo(x, z)); c.stroke(); c.globalAlpha = 1;
       c.fillStyle = target.color; c.beginPath(); c.arc(target.x, target.z, (6 + Math.sin(t * 6) * 1.5) / k, 0, Math.PI * 2); c.fill();
@@ -48,6 +49,7 @@ export class Minimap {
       this.label.style.color = target.color;
     } else this.label.textContent = '';
     if (garage) { c.fillStyle = '#ff9a2a'; c.fillRect(garage.x - 5 / k, garage.z - 5 / k, 10 / k, 10 / k); }
+    for (const o of others) { c.fillStyle = o.color; c.strokeStyle = '#000'; c.lineWidth = 2 / k; c.beginPath(); c.arc(o.x, o.z, 5 / k, 0, Math.PI * 2); c.fill(); c.stroke(); }
     c.restore();
     // Coche (siempre en el centro, apuntando arriba).
     c.save(); c.translate(S / 2, S / 2); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2;

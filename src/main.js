@@ -21,6 +21,8 @@ import { measure } from './sim/perf.js';
 import { Minimap } from './game/minimap.js';
 import { normalizeSave } from './sim/shop.js';
 import { EXHAUSTS } from './sim/parts.js';
+import { RaceSystem, buildRoute, skillFor, BETS, CP_RADIUS } from './sim/race.js';
+import { ROAD_LINES } from './sim/grid.js';
 
 // Factor de pixelado: se renderiza a 1/PIXEL de la resolución y se amplía sin suavizar.
 const PIXEL = 2.5;
@@ -80,6 +82,7 @@ async function boot() {
   missions.money = save.money;
   const accept = () => {
     if (garage.active) return garage.confirm();
+    if (race.state === 'challenge') return startRace();
     if (missions.accept()) audio.message();
   };
   let garageWait = 0; // segundos parado en la zona del garaje
@@ -112,13 +115,39 @@ async function boot() {
   };
   garage.onExit = () => { garage.close(); car.reset(); garageWait = 0; };
   input.onPress.Escape = () => { if (garage.active) garage.onExit(); };
-  input.onPress.ArrowUp = () => { if (garage.active) garage.move(-1); };
-  input.onPress.ArrowDown = () => { if (garage.active) garage.move(1); };
+  input.onPress.ArrowUp = () => { if (garage.active) garage.move(-1); else race.chooseBet(-1); };
+  input.onPress.ArrowDown = () => { if (garage.active) garage.move(1); else race.chooseBet(1); };
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = true; hud.appendChild(fpsEl);
   let frames = 0, fpsT = performance.now();
 
   let firstPerson = true;
-  let raceTarget = null; // carreras: objetivo para el minimapa
+  // ---------- Carreras con apuesta ----------
+  // Punto de encuentro (morado): te paras y el rival te reta. Sale hacia +Z por la calle 2.
+  const MEET = { x: ROAD_LINES[2], z: (ROAD_LINES[0] + ROAD_LINES[1]) / 2 };
+  const race = new RaceSystem(rng(Date.now() % 9973));
+  race.messages = missions.messages; // mismos mensajes en el móvil
+  const markMeet = new Marker(scene, 0xa040ff); markMeet.show(MEET);
+  const markCp = new Marker(scene, 0xffe03a);
+  const rivalModel = buildCar('tora', { color: 0x0d0d12, rim: 'mesh', rimColor: 0xd4a017, plate: '東京 500 / 88-01' });
+  rivalModel.root.visible = false; scene.add(rivalModel.root);
+  const rivalBody = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -20, 0));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.9, 0.55, 2.2).setTranslation(0, 0.1, 0), rivalBody);
+  const raceEl = document.createElement('div'); raceEl.id = 'race'; raceEl.hidden = true; hud.appendChild(raceEl);
+  let meetWait = 0, doneT = 0;
+  const yen = v => `¥${v.toLocaleString('es-ES')}`;
+  const startRace = () => {
+    const route = buildRoute(MEET, [0, 1], ROAD_LINES, race.rand);
+    if (!race.accept(save.money, route, skillFor(race.betIdx))) { audio.deny(); return; }
+    audio.message();
+    car.placeAt({ x: MEET.x - 2.6, y: 1, z: MEET.z }, 0);
+    if (firstPerson === false) camera.position.set(MEET.x - 2.6, 3, MEET.z - 7);
+    rivalModel.root.visible = true;
+  };
+  const raceTarget = () => {
+    if (race.state === 'racing' || race.state === 'countdown') return { ...race.target, path: race.route.slice(race.cp), color: '#ffe03a', name: race.cp === race.route.length - 1 ? 'Meta' : `Control ${race.cp}/${race.route.length - 1}` };
+    if (race.state === 'idle' && !missions.target) return { ...MEET, color: '#b060ff', name: 'Carrera' };
+    return null;
+  };
   const shiftUp = () => { if (car.engine.mode === 'manual' && !car.engine.shiftUp(car.speed)) audio.deny(); };
   const shiftDown = () => { if (car.engine.mode === 'manual' && !car.engine.shiftDown(car.speed)) audio.deny(); };
   input.onPress.KeyE = () => garage.active ? garage.nextTab(1) : shiftUp();
@@ -160,6 +189,7 @@ async function boot() {
     }
     while (acc >= DT) {
       Object.assign(car.input, input.state);
+      if (race.state === 'countdown') { car.input.throttle = 0; car.input.brake = 0; car.input.handbrake = 1; } // parado en la salida
       car.step(DT); world.step(); acc -= DT;
     }
     // Sincronizar modelo con la física.
@@ -182,7 +212,39 @@ async function boot() {
     speedEl.textContent = `${Math.round(kmh)} km/h · ${e.gear < 0 ? 'R' : e.gear + 'ª'} · ${Math.round(e.rpm)} rpm · ${e.mode === 'auto' ? 'AUTO' : 'MANUAL'}`;
 
     // Encargo: lógica, marcadores, móvil y GPS.
-    for (const ev of missions.update(frameDt, p, kmh)) {
+    // Carrera: reto, cuenta atrás, rival, puntos de control y pago.
+    const racing = race.state !== 'idle';
+    if (race.state === 'idle' && (missions.state === 'waiting' || missions.state === 'offer')) {
+      meetWait = Math.hypot(p.x - MEET.x, p.z - MEET.z) < 7 && kmh < 4 ? meetWait + frameDt : 0;
+      if (meetWait > 1) { meetWait = 0; if (race.challenge()) audio.message(); }
+    }
+    if (race.state === 'challenge' && Math.hypot(p.x - MEET.x, p.z - MEET.z) > 18) race.decline();
+    for (const ev of race.update(frameDt, p)) {
+      if (ev === 'tick' || ev === 'cp') audio.beep([880], 0.1, 0.2);
+      if (ev === 'go') audio.beep([1760], 0.25, 0.25);
+      if (ev === 'win' || ev === 'lose') {
+        save.money += race.money; missions.money = save.money; phone.setMoney(save.money); saveGame(save);
+        ev === 'win' ? audio.cash() : audio.deny(); doneT = 5;
+      }
+    }
+    if (race.state === 'done' && (doneT -= frameDt) <= 0) { race.reset(); rivalModel.root.visible = false; rivalBody.setNextKinematicTranslation({ x: 0, y: -20, z: 0 }); }
+    if (race.rival && race.state !== 'done') {
+      const rp = race.rival.pose();
+      rivalModel.root.position.set(rp.x, 0.58, rp.z); rivalModel.root.rotation.set(0, rp.yaw, 0);
+      rivalModel.wheels.forEach(w => { w.spin.rotation.x += rp.v * frameDt / 0.33; w.pivot.position.y = -0.25; });
+      rivalBody.setNextKinematicTranslation({ x: rp.x, y: 0.58, z: rp.z });
+      rivalBody.setNextKinematicRotation({ x: 0, y: Math.sin(rp.yaw / 2), z: 0, w: Math.cos(rp.yaw / 2) });
+      rivalModel.tailLight.material.emissiveIntensity = race.state === 'countdown' ? 4 : 1.2;
+    }
+    markMeet.update(now / 1000, meetWait > 0); markMeet.group.visible = race.state === 'idle';
+    if (race.target) { markCp.show(race.target); markCp.update(now / 1000, false); } else markCp.hide();
+    raceEl.hidden = race.state === 'idle';
+    if (race.state === 'challenge') raceEl.innerHTML = `<small>Apuesta (↑↓)</small>${BETS.map((b, i) => `<span class="${i === race.betIdx ? 'sel' : ''}">${yen(b)}</span>`).join('')}<small>Enter / (A) aceptar · aléjate para pasar</small>`;
+    else if (race.state === 'countdown') raceEl.innerHTML = `<b class="big">${Math.ceil(race.timer)}</b>`;
+    else if (race.state === 'racing') { const m = Math.floor(race.time / 60), sec = (race.time % 60).toFixed(1).padStart(4, '0'); raceEl.innerHTML = `${race.time < 1 ? '<b class="big">¡YA!</b>' : ''}<span>${race.place(p) === 1 ? '1º' : '2º'}</span> · Control ${race.cp}/${race.route.length - 1} · ${m}:${sec} · ${yen(race.bet)}`; }
+    else if (race.state === 'done') raceEl.innerHTML = race.result.won ? `<b class="big win">¡GANAS!</b>+${yen(race.bet)}` : `<b class="big lose">PIERDES</b>−${yen(race.bet)}`;
+
+    if (!racing) for (const ev of missions.update(frameDt, p, kmh)) {
       if (ev === 'message') audio.message();
       if (ev === 'paid') { audio.cash(); save.money = missions.money; save.jobsDone++; saveGame(save); phone.setMoney(missions.money); }
     }
@@ -192,21 +254,22 @@ async function boot() {
     const atGarage = Math.hypot(p.x - GARAGE.x, p.z - GARAGE.z) < 7;
     garageWait = inGarageZone() ? garageWait + frameDt : 0;
     if (garageWait > 1.5) { garageWait = 0; openGarage(); }
-    phone.setHint(atGarage && st !== 'offer' ? (garageWait > 0 ? 'Entrando al garaje…' : 'Garaje: párate para entrar') : st === 'offer' ? 'Enter / (A) / toca aquí para aceptar' : st === 'toPickup' ? 'Ve al punto azul y párate dentro' : st === 'toDrop' ? `Entrega en el punto rosa · extra: ${Math.max(0, Math.ceil(missions.timeLeft))} s` : '');
+    phone.setHint(race.state === 'challenge' ? 'Elige apuesta ↑↓ y Enter / (A)' : race.state === 'racing' ? 'Pasa por los puntos amarillos' : atGarage && st !== 'offer' ? (garageWait > 0 ? 'Entrando al garaje…' : 'Garaje: párate para entrar') : st === 'offer' ? 'Enter / (A) / toca aquí para aceptar' : st === 'toPickup' ? 'Ve al punto azul y párate dentro' : st === 'toDrop' ? `Entrega en el punto rosa · extra: ${Math.max(0, Math.ceil(missions.timeLeft))} s` : '');
     phone.setProgress(st === 'loading' || st === 'unloading' ? 1 - missions.timer / 2 : null);
     if (job && (st === 'toPickup' || st === 'loading')) markPick.show(job.pickup); else markPick.hide();
     if (job && (st === 'toDrop' || st === 'unloading')) markDrop.show(job.drop); else markDrop.hide();
     markPick.update(now / 1000, st === 'loading'); markDrop.update(now / 1000, st === 'unloading');
-    const tgt = missions.target;
+    const tgt = racing ? race.target : missions.target;
     if (tgt) {
       const fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), dx = tgt.x - p.x, dz = tgt.z - p.z;
-      phone.setGps(Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz), Math.hypot(dx, dz), st === 'toPickup' || st === 'loading' ? 'Recogida' : 'Entrega');
+      phone.setGps(Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz), Math.hypot(dx, dz), racing ? 'Control' : st === 'toPickup' || st === 'loading' ? 'Recogida' : 'Entrega');
     } else phone.setGps(null);
     {
       const fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y);
       const pick = st === 'toPickup' || st === 'loading';
       const mt = tgt ? { x: tgt.x, z: tgt.z, color: pick ? '#3ff0ff' : '#ff3fd0', name: pick ? 'Recogida' : 'Entrega' } : raceTarget?.() || null;
-      if (frames % 2 === 0) minimap.draw(p, -Math.PI / 2 - Math.atan2(fz, fx), mt, GARAGE, now / 1000);
+      const others = race.rival && race.state !== 'done' ? [{ x: race.rival.pose().x, z: race.rival.pose().z, color: '#ff3a3a' }] : [];
+      if (frames % 2 === 0) minimap.draw(p, -Math.PI / 2 - Math.atan2(fz, fx), racing ? raceTarget() : mt, GARAGE, now / 1000, others);
     }
 
     model.cabin.visible = !firstPerson; cockpit.group.visible = firstPerson;
@@ -228,7 +291,7 @@ async function boot() {
   });
 
   // Para pruebas automáticas.
-  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
+  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, race, MEET, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
   window.__debug = () => {
     const p = car.body.translation();
     return { kmh: +(car.speed * 3.6).toFixed(1), gear: car.engine.gear, rpm: Math.round(car.engine.rpm), up: +car.upY().toFixed(3), x: +p.x.toFixed(1), z: +p.z.toFixed(1) };

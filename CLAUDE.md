@@ -10,8 +10,8 @@ guardado detrás de `src/game/save.js` (pasará a archivo + Steam Cloud), nada q
 - `npm run dev` – servidor de desarrollo
 - `npm run build` – compila a `dist/`
 - `npm run preview` – sirve la compilación
-- `npm test` – pruebas de física, encargos, garaje y coches (Node)
-- Pruebas en navegador (con `npm run preview` en marcha): `node tests/browser.cjs`, `tests/shift.cjs`, `tests/city.cjs`, `tests/mission.cjs`, `tests/garage.cjs`, `tests/fase2.cjs`; fotos de coches: `tests/cars.cjs` (necesitan `NODE_PATH=$(npm root -g)` para Playwright)
+- `npm test` – pruebas de física, encargos, garaje, coches y carreras (Node)
+- Pruebas en navegador (con `npm run preview` en marcha): `node tests/browser.cjs`, `tests/shift.cjs`, `tests/city.cjs`, `tests/mission.cjs`, `tests/garage.cjs`, `tests/fase2.cjs`, `tests/race.cjs`; fotos de coches: `tests/cars.cjs` (necesitan `NODE_PATH=$(npm root -g)` para Playwright)
 
 ## Controles
 Teclado: W/S gas/freno, A/D girar, Espacio freno de mano, C cámara, R recolocar, M auto/manual, E/Q marchas, Enter aceptar encargo, F FPS.
@@ -43,5 +43,9 @@ Fase 2 hecha: escape (3 niveles), llantas (5 diseños + 6 colores), tapicería (
 Mejoras guardadas por coche (`src/sim/shop.js`: las del coche activo arriba en la partida, el resto en `save.cars`).
 Datos de coches y piezas: `src/sim/parts.js`. Diseños visuales (perfiles inventados): `src/game/cars/designs.js`.
 Carrocería por código: silueta con pasos de rueda extruida y deformada (`src/game/cars/body.js`).
-Pendiente: carreras con apuesta, radio con MP3, minimapa.
+Minimapa (`src/game/minimap.js`): gira con el coche, ruta por las calles, garaje y rival.
+Carreras (`src/sim/race.js`): punto morado cerca de la salida; te paras, el rival (Shun, Tora negro) reta;
+apuesta 5.000/20.000/50.000 (↑↓ o cruceta), más apuesta = rival más rápido; cuenta atrás, controles amarillos, meta.
+Rival = coche cinemático que sigue la ruta (choca). Medidas de calles en `src/sim/grid.js`.
+Pendiente: radio con MP3.
 Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".
