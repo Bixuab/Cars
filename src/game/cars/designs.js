@@ -90,8 +90,34 @@ Object.assign(DESIGNS, {
   hinotori: kit('hinotori', 'Hinotori 455', 'Americano de los 70', 'phoenix', 0x101014),
   raijin: kit('raijin', 'Raijin 69', 'Muscle car americano', 'duke', 0x18181a),
   hako: kit('hako', 'Hako Van', 'Furgoneta de reparto', 'shvan', 0x202024),
+  suzu: kit('suzu', 'Suzu 95', 'Utilitario de los 90', 'milano', 0x2a6a50),
+  kaede: kit('kaede', 'Kaede 94', 'Berlina compacta de los 90', 'kiri94', 0x1c5a78),
+  nami: kit('nami', 'Nami 95', 'Sedán compacto', 'olympic', 0x2a8a3a),
+  ari: kit('ari', 'Ari W4', 'Microfurgoneta clásica', 'miner', 0x3a6aa8),
+  kitsune: kit('kitsune', 'Kitsune SW 68', 'Ranchera clásica', 'sialia', 0xb03020),
+  sakura: kit('sakura', 'Sakura 10', 'Berlina moderna', 'kiri10', 0xd8d0b8),
+  hibari: kit('hibari', 'Hibari 07', 'Compacto deportivo', 'sigil', 0x2a78c8),
+  kawa: kit('kawa', 'Kawa 88', 'Sedán familiar de los 80', 'riverside', 0x5a1820),
+  tsuki: kit('tsuki', 'Tsuki 98', 'Sedán deportivo', 'tozzo', 0xc8ccd4),
+  shogun: kit('shogun', 'Shogun 98', 'Berlina de lujo', 'carter', 0x141418),
+  kuro: kit('kuro', 'Kuro 03', 'Berlina deportiva de lujo', 'trinity', 0x8a8e96),
+  suzume: kit('suzume', 'Suzume 96', 'Barchetta de techo abierto', 'stinger', 0xe0b020),
+  kaminari: kit('kaminari', 'Kaminari 00', 'Roadster de motor central', 'roadster', 0x2050d0),
+  arashi: kit('arashi', 'Arashi V6', 'Coupé V6 de los 90', 'libeccio', 0x6a1830),
+  hayate: kit('hayate', 'Hayate 70', 'Coupé clásico', 'sanremo', 0xd02018),
+  taiga: kit('taiga', 'Taiga 90', 'Berlina americana V8', 'illinois', 0x2a3040),
+  gin: kit('gin', 'Gin 80', 'Sedán americano de los 80', 'negotiator', 0x8a8a90),
+  tetsu: kit('tetsu', 'Tetsu LT 80', 'Coupé americano de los 80', 'fairheaven', 0x6a2a20),
+  kani: kit('kani', 'Kani 78', 'Coupé pick-up americano', 'elalamo', 0x101014),
+  ookami: kit('ookami', 'Ookami 73', 'Muscle car de los 70', 'chapman', 0x3a2a18),
+  ishi: kit('ishi', 'Ishi 89', 'Pick-up de los 80', 'conquer', 0xb02818),
+  iwa: kit('iwa', 'Iwa Pickup', 'Pick-up grande 4x4', 'mdpickup', 0x1a2a5a),
+  tanuki: kit('tanuki', 'Tanuki Lifted', 'Pick-up clásica elevada', 'rancher80', 0xe09020),
+  shokunin: kit('shokunin', 'Shokunin', 'Pick-up de servicio', 'mdutil', 0xd8d8dc),
+  hakobi: kit('hakobi', 'Hakobi 3000', 'Camión de reparto', 'lct95', 0xe8e8ec),
 });
 
-export const CAR_ORDER = ['kaze', 'tora', 'hoshi', 'tsubame', 'mori', 'kuma', 'oni', 'uma', 'ryusei', 'hinotori', 'raijin', 'hako'];
+export const CAR_ORDER = ['kaze', 'tora', 'hoshi', 'tsubame', 'mori', 'kuma', 'oni', 'uma', 'ryusei', 'hinotori', 'raijin', 'hako',
+  'suzu', 'kaede', 'nami', 'ari', 'kitsune', 'sakura', 'hibari', 'kawa', 'tsuki', 'shogun', 'kuro', 'suzume', 'kaminari', 'arashi', 'hayate', 'taiga', 'gin', 'tetsu', 'kani', 'ookami', 'ishi', 'iwa', 'tanuki', 'shokunin', 'hakobi'];
 // Archivo de modelo 3D que necesita cada coche (para cargarlo antes de construirlo).
 export const modelKeyOf = id => { const d = DESIGNS[id] || DESIGNS.kaze; return d.kit || d.glb?.key || null; };

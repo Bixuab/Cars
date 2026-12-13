@@ -10,7 +10,11 @@ const BASES = {};   // clave -> escena cargada
 const LOADING = {};
 const FILES = { coupe: 'models/kaze-base.glb' };
 // Modelos "kit" (Daniel Zhabotinsky, CC BY 4.0): todos con la misma estructura de piezas.
-for (const k of ['bokaroo', 'lifted', 'urban', 'duke', 'phoenix', 'palomino', 'duntov', 'kiri86', 'ace', 'shvan']) FILES[k] = `models/${k}.glb`;
+export const KIT_KEYS = ['bokaroo', 'lifted', 'urban', 'duke', 'phoenix', 'palomino', 'duntov', 'kiri86', 'ace', 'shvan',
+  'kiri94', 'kiri10', 'milano', 'tozzo', 'olympic', 'sigil', 'stinger', 'libeccio', 'roadster', 'sanremo',
+  'carter', 'trinity', 'riverside', 'illinois', 'chapman', 'fairheaven', 'negotiator', 'elalamo',
+  'mdpickup', 'conquer', 'rancher80', 'sialia', 'lct95', 'mdutil', 'miner'];
+for (const k of KIT_KEYS) FILES[k] = `models/${k}.glb`;
 
 // buildCar es síncrono: hay que cargar antes el modelo (al arrancar el del coche activo; el resto en segundo plano).
 export function loadCarModel(key) {
@@ -72,13 +76,25 @@ function commonMats(env) {
 // ---------- Coches "kit" (misma estructura de piezas: Body, Hood, Windshield, WheelStock_FL...) ----------
 // El modelo mira a +X con el suelo en y=0: se gira para mirar a +Z y se coloca con el centro de rueda en y=-0.25
 // y el centro de la batalla en z=0 (igual que la física, carPhysics.js).
-const partName = o => (o.parent?.parent?.name || o.parent?.name || o.name).replace(/^[A-Za-z]+\d*_/, '');
+// Nombre de la pieza sin el prefijo del modelo ("Fairheaven_LT80_Hood" -> "Hood"): el prefijo es lo común a todas.
+const rawName = o => o.parent?.parent?.name || o.parent?.name || o.name;
+const PREFIX = {};
+function prefixOf(key) {
+  if (PREFIX[key] !== undefined) return PREFIX[key];
+  const names = []; BASES[key].traverse(o => { if (o.isMesh) names.push(rawName(o)); });
+  let p = names[0] || ''; for (const n of names) while (!n.startsWith(p)) p = p.slice(0, -1);
+  return (PREFIX[key] = p.slice(0, p.lastIndexOf('_') + 1));
+}
+const partName = (o, key) => { const p = prefixOf(key), n = rawName(o); return p ? n.slice(p.length) : n.replace(/^[A-Za-z]+\d*_/, ''); };
+const HIDDEN = /Numberplate|^NP_|Badges/i;   // matrículas y emblemas del modelo (ponemos las nuestras)
+const STEER = /^(Steering|SW$)/i;
 const META = {};
 export function kitMeta(key) {
   if (META[key]) return META[key];
   const src = BASES[key]; src.updateMatrixWorld(true);
   const bb = {}, add = (n, o) => { const b = new THREE.Box3().setFromObject(o); bb[n] = bb[n] ? bb[n].union(b) : b; };
-  src.traverse(o => { if (o.isMesh) add(partName(o), o); });
+  const visible = new THREE.Box3();
+  src.traverse(o => { if (o.isMesh) { const n = partName(o, key); add(n, o); if (!HIDDEN.test(n)) visible.union(new THREE.Box3().setFromObject(o)); } });
   const find = re => Object.keys(bb).filter(n => re.test(n)).map(n => bb[n]);
   const wheels = {};
   const c = b => b.getCenter(new THREE.Vector3());
@@ -93,12 +109,14 @@ export function kitMeta(key) {
   const union = list => list.reduce((a, b) => a.union(carBox(b)), new THREE.Box3());
   const meta = META[key] = {
     r, zoff, yoff, ground: yoff, track: Math.abs(fl.z), wheelZ: [fl.x + zoff, rl.x + zoff],
-    all: carBox(new THREE.Box3().setFromObject(src)),
-    ws: union(find(/^Windshield/i)), steer: union(find(/^Steering/i)), side: union(find(/^Glass_(Driver|Passenger)/i)),
+    all: carBox(visible),
+    ws: union(find(/^(Windshield|Glass_Front)/i)), steer: union(find(STEER)), side: union(find(/^Glass_(Driver|Pass)/i)),
     head: union(find(/^Headlights?$|^Headlights?_?Glass/i)), tail: union(find(/^Brakelights?/i)), hood: union(find(/^Hood$/i)),
-    plates: find(/^Numberplates?_?front/i).map(b => c(carBox(b))).concat(find(/^Numberplates?_?rear/i).map(b => c(carBox(b)))),
-    plateFront: find(/^Numberplates?_?front/i).map(b => carBox(b))[0] || null, plateRear: find(/^Numberplates?_?rear/i).map(b => carBox(b))[0] || null,
   };
+  // Matrículas: delante o detrás según dónde estén (los nombres cambian entre modelos).
+  const plates = find(/Numberplate|^NP_/i).map(carBox);
+  meta.plateFront = plates.filter(b => c(b).z > 0)[0] || null; meta.plateRear = plates.filter(b => c(b).z < 0)[0] || null;
+  meta.plates = [meta.plateFront, meta.plateRear].filter(Boolean).map(c);
   return meta;
 }
 
@@ -117,12 +135,14 @@ export function buildKitBody(key, color, env) {
   let paint = null, tail = null, headTex = null;
   const wheelMeshes = {}, meshes = [], steerMeshes = [];
   model.traverse(o => { if (o.isMesh) meshes.push(o); });
+  // Pintura: el material de la pieza "Body" (o el que se llame *bodymat*).
+  const paintName = meshes.find(o => /^Body$/i.test(partName(o, key)))?.material.name;
   const keepFP = /^(Hood|Bumper_?Front|Headlight|Whe)/i;
   for (const o of meshes) {
-    const part = partName(o), mn = o.material.name || '';
+    const part = partName(o, key), mn = o.material.name || '';
     if (/^Whe*l/i.test(part)) { wheelMeshes[o.uuid] = o; continue; }
-    if (/^Numberplate|Badges/i.test(part)) { o.visible = false; continue; }
-    if (/bodymat/i.test(mn)) {
+    if (HIDDEN.test(part)) { o.visible = false; continue; }
+    if (/bodymat/i.test(mn) || (paintName && mn === paintName)) {
       if (!paint) {
         const src = o.material;
         paint = new THREE.MeshPhysicalMaterial({ color: color ?? src.color.getHex(), map: src.map, normalMap: src.normalMap, aoMap: src.aoMap,
@@ -138,7 +158,7 @@ export function buildKitBody(key, color, env) {
       o.material = headTex;
     } else { o.material = o.material.clone(); o.material.envMap = env; o.material.envMapIntensity = 0.5; }
     if (/^Hood/i.test(part)) hood.userData.parts = (hood.userData.parts || []).concat(o);
-    else if (/^Steering/i.test(part)) steerMeshes.push(o);
+    else if (STEER.test(part)) steerMeshes.push(o);
     else if (/Interior|doorcard/i.test(part)) cabin.attach(o);   // interior: se espeja (volante a la derecha)
   }
   // Capó: gira sobre su borde trasero.

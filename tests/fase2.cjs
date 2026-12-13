@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   // Concesionario japonés (abierto a nivel 1): ver el Tsubame, comprar el Hoshi.
   await ev("__game.openDealer('japon')"); await p.waitForTimeout(300);
-  ok.push(['el concesionario solo tiene la pestaña Coche y sus 4 coches', await ev("document.querySelectorAll('.gTab').length") === 1 && await ev("document.querySelectorAll('.gItem').length") === 4]);
+  ok.push(['el concesionario solo tiene la pestaña Coche y sus 8 coches', await ev("document.querySelectorAll('.gTab').length") === 1 && await ev("document.querySelectorAll('.gItem').length") === 8]);
   await key('ArrowDown'); await shot('f2-4-concesionario-tsubame-vista');
   ok.push(['vista previa del Tsubame sin comprar', await ev('__game.garage.carId') === 'tsubame' && (await save()).car !== 'tsubame']);
   await key('ArrowUp'); await key('Enter');
@@ -58,7 +58,7 @@ const { chromium } = require('playwright');
   ok.push(['tras recargar sigue el Hoshi con sus piezas', await ev('__game.car.carId') === 'hoshi' && await ev('__game.getModel().design.id') === 'hoshi' && await ev('__game.car.engine.powerMult') > 1.05]);
   // Concesionario cerrado: el americano pide nivel 7.
   await ev("(() => { const D = __game.dealers.find(o => o.d.id === 'usa'); __game.car.placeAt({ x: D.pos.x, y: 1, z: D.pos.z }, 0); })()");
-  await p.waitForTimeout(4000);
+  await p.waitForFunction("/nivel 7/.test(__game.missions.messages.at(-1)?.text || '')", null, { timeout: 20000 }).catch(() => {});
   ok.push(['el concesionario americano está cerrado a nivel 1', !(await ev('__game.garage.active')) && /nivel 7/.test(await ev('__game.missions.messages.at(-1)?.text'))]);
   await shot('f2-concesionario-cerrado');
   // Experiencia: subir a nivel 3 abre el de 4x4.

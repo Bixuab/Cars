@@ -28,10 +28,11 @@ export function addXp(save, amount) {
 // Concesionarios: cada uno vende un tipo de coche y se abre al llegar a su nivel.
 // pos = calle e índice de manzana en la cuadrícula (main.js lo pasa a metros con ROAD_LINES).
 export const DEALERS = [
-  { id: 'japon', name: 'Shitamachi Motors', tagline: 'Japoneses y compactos', level: 1, color: 0x40e080, cars: ['hoshi', 'tsubame', 'mori', 'hako'], at: { road: 'z', line: 4, between: [4, 5] } },
-  { id: 'campo', name: 'Yama 4x4 & Vans', tagline: 'Todoterrenos, pick-ups y furgonetas', level: 3, color: 0x8ac040, cars: ['kuma', 'oni', 'mori', 'hako'], at: { road: 'x', line: 5, between: [2, 3] } },
-  { id: 'sport', name: 'Neon Sport', tagline: 'Coupés y GT', level: 5, color: 0x3fa8ff, cars: ['kaze', 'tora'], at: { road: 'x', line: 1, between: [4, 5] } },
-  { id: 'usa', name: 'Route 246 Imports', tagline: 'Clásicos y muscle americanos', level: 7, color: 0xff6a3a, cars: ['uma', 'ryusei', 'hinotori', 'raijin'], at: { road: 'z', line: 1, between: [4, 5] } },
+  { id: 'japon', name: 'Shitamachi Motors', tagline: 'Japoneses, compactos y furgonetas', level: 1, color: 0x40e080, cars: ['hoshi', 'tsubame', 'hako', 'suzu', 'kaede', 'nami', 'ari', 'kitsune'], at: { road: 'z', line: 4, between: [4, 5] } },
+  { id: 'campo', name: 'Yama 4x4 & Vans', tagline: 'Todoterrenos, pick-ups y camiones', level: 3, color: 0x8ac040, cars: ['mori', 'kuma', 'oni', 'ishi', 'iwa', 'tanuki', 'hako', 'shokunin', 'hakobi'], at: { road: 'x', line: 5, between: [2, 3] } },
+  { id: 'ginza', name: 'Ginza Premium', tagline: 'Berlinas y lujo', level: 4, color: 0xe0c060, cars: ['sakura', 'hibari', 'kawa', 'tsuki', 'shogun', 'kuro'], at: { road: 'x', line: 3, between: [0, 1] } },
+  { id: 'sport', name: 'Neon Sport', tagline: 'Coupés, roadsters y GT', level: 5, color: 0x3fa8ff, cars: ['kaze', 'tora', 'suzume', 'kaminari', 'arashi', 'hayate'], at: { road: 'x', line: 1, between: [4, 5] } },
+  { id: 'usa', name: 'Route 246 Imports', tagline: 'Clásicos y muscle americanos', level: 7, color: 0xff6a3a, cars: ['uma', 'ryusei', 'hinotori', 'raijin', 'taiga', 'gin', 'tetsu', 'kani', 'ookami'], at: { road: 'z', line: 1, between: [4, 5] } },
 ];
 export const dealerById = id => DEALERS.find(d => d.id === id);
 export const dealerOpen = (dealer, save) => levelOf(save.xp || 0) >= dealer.level;

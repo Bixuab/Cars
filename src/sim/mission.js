@@ -11,7 +11,7 @@ export const OFFER_DELAY = 4;   // segundos hasta el siguiente mensaje
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Pago según el tamaño del pedido (1, 2 o 3 lotes).
-export const SIZE_PAY = [1, 1.7, 2.4];
+export const SIZE_PAY = [1, 1.7, 2.4, 3.0];
 
 export class MissionSystem {
   constructor(stops, rand = Math.random) {

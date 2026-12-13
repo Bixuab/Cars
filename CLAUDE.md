@@ -83,3 +83,7 @@ Progresión (`src/sim/progress.js`): partida nueva = eliges coche de inicio (Hos
 Shitamachi Motors (1, japoneses), Yama 4x4 & Vans (3), Neon Sport (5, Kaze/Tora), Route 246 Imports (7, americanos).
 Te paras 1,5 s en su círculo; el garaje naranja solo muestra tus coches y mejoras. `cargo` en parts.js: la furgoneta
 lleva 3 lotes (pedidos más grandes y mejor pagados), SUV/4x4/pick-up 2.
+37 coches (Fase 4b): +25 modelos de Daniel Zhabotinsky (CC BY) en `public/models/<clave>.glb`, lista en `KIT_KEYS` (glbCar.js).
+El cargador quita el prefijo común de los nombres de pieza, pinta el material de la pieza "Body", y busca matrículas,
+volante (`Steering*`/`SW`) y cristales con nombres variables. Cinco concesionarios (progress.js): japoneses (1),
+4x4/pick-ups/camión (3), Ginza Premium berlinas y lujo (4), deportivos (5), americanos (7). Camión Hakobi: 4 lotes.

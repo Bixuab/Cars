@@ -418,7 +418,8 @@ function buildKitCar(d, opts) {
     const st = meta.steer.getCenter(new THREE.Vector3()), ws = meta.ws, side = meta.side.isEmpty() ? ws : meta.side;
     const dy = st.y - 0.13, dz = st.z - 0.1;
     Object.assign(d, {
-      groundY: meta.ground, cockpitY: dy, cockpitZ: dz, eyeY: 0.46,
+      // Ojos: 33 cm sobre el volante, pero al menos 24 cm sobre la base del parabrisas (salpicaderos altos) y bajo el techo.
+      groundY: meta.ground, cockpitY: dy, cockpitZ: dz, eyeY: Math.min(Math.max(st.y + 0.33, ws.min.y + 0.24), Math.max(st.y + 0.33, meta.all.max.y - 0.1)) - dy,
       cabin: { wsBase: [ws.max.z - dz, ws.min.y - dy], wsTop: [ws.min.z - dz, ws.max.y - dy], roofEnd: [ws.min.z - 0.8 - dz, meta.all.max.y - 0.04 - dy],
         rear: [meta.all.min.z + 0.5 - dz, meta.all.max.y - 0.3 - dy], baseW: Math.min(1.5, ws.max.x - ws.min.x), tumble: 0.25, bPillar: ws.min.z - 0.6 - dz },
       belt: [[ws.max.z, side.min.y - dy], [ws.min.z - 1, side.min.y - dy]],
