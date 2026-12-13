@@ -42,7 +42,11 @@ Fase 2 hecha: escape (3 niveles), llantas (5 diseños + 6 colores), tapicería (
 (Kaze RS propulsión, Tora GT4 tracción total, Hoshi SR tracción delantera). Garaje con pestañas (Q/E, LB/RB).
 Mejoras guardadas por coche (`src/sim/shop.js`: las del coche activo arriba en la partida, el resto en `save.cars`).
 Datos de coches y piezas: `src/sim/parts.js`. Diseños visuales (perfiles inventados): `src/game/cars/designs.js`.
-Carrocería por código: silueta con pasos de rueda extruida y deformada (`src/game/cars/body.js`).
+Carrocería por código con secciones transversales ("loft", `src/game/cars/body.js`): superficies curvas, pasos
+de rueda recortados, cristales/juntas/pilotos/rejillas dibujados en un mapa de detalle con proyección por caras.
+Medidas reales de su clase (Kaze 4,45 m, Tora 4,55 m, Hoshi 4,0 m). Fotos de referencia solo para proporciones
+y detalles (no se copian diseños). Estudio de comparación: `npm run dev` y abrir `/tools/studio.html?car=kaze&view=q1`
+(vistas side, front, rear, top, q1, q2, q3, engine; `&hood=1` motor).
 Minimapa (`src/game/minimap.js`): gira con el coche, ruta por las calles, garaje y rival.
 Carreras (`src/sim/race.js`): punto morado cerca de la salida; te paras, el rival (Shun, Tora negro) reta;
 apuesta 5.000/20.000/50.000 (↑↓ o cruceta), más apuesta = rival más rápido; cuenta atrás, controles amarillos, meta.

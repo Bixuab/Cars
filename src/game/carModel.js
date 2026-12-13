@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DESIGNS } from './cars/designs.js';
 import { buildBody, widthScale, paintMaterial } from './cars/body.js';
 import { buildWheel } from './cars/wheels.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // ---------- Mapa de reflejos (neones de noche) para pintura, cristal y metal ----------
 let ENV = null;
@@ -138,17 +139,27 @@ export function buildCar(designId = 'kaze', opts = {}) {
       add(new THREE.BoxGeometry(0.01, 0.12, 0.34), black, s * span / 2, yb + 0.23, zw - 0.14);
     }
   } else if (d.spoiler === 'roof') {
-    const C = d.cabin, w = body.gHalf(C.roofEnd[1]) * 1.9;
-    const sp = add(new THREE.BoxGeometry(w, 0.025, 0.22), body.mats.paint, 0, C.roofEnd[1] + 0.005, C.roofEnd[0] - 0.08, cabin); sp.rotation.x = -0.12;
+    // Alerón de techo: perfil aerodinámico fino que sigue el borde del techo, con aletas laterales.
+    const C = d.cabin, w = body.gHalf(C.roofEnd[1]) * 1.72;
+    const foil = new THREE.Shape(); foil.moveTo(0, 0); foil.quadraticCurveTo(0.08, 0.03, 0.2, 0.006); foil.lineTo(0.2, -0.004); foil.quadraticCurveTo(0.08, 0.006, 0, 0);
+    const fg = new THREE.ExtrudeGeometry(foil, { depth: w, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 8 }).translate(-0.2, 0, -w / 2).rotateY(-Math.PI / 2);
+    const sp = add(fg, body.mats.paint, 0, C.roofEnd[1] - 0.012, C.roofEnd[0] + 0.02, cabin); sp.rotation.x = 0.16;
+    for (const s2 of [1, -1]) { const fin = add(new THREE.BoxGeometry(0.012, 0.035, 0.17), body.mats.paint, s2 * w / 2, C.roofEnd[1] - 0.02, C.roofEnd[0] - 0.07, cabin); fin.rotation.x = 0.16; }
   }
 
   // ---------- Retrovisores ----------
   for (const s of [1, -1]) {
     const C = d.cabin, z = C.wsBase[0] - 0.12, y = d.belt[0][1] + 0.08, x = s * (body.gHalf(y) + 0.1);
-    const m = new THREE.Group(); m.position.set(x, y, z); exterior.add(m);
-    add(new THREE.CapsuleGeometry(0.05, 0.08, 3, 8).rotateZ(Math.PI / 2).scale(1, 0.9, 1.1), body.mats.paint, s * 0.04, 0, 0, m);
-    add(new THREE.PlaneGeometry(0.12, 0.07), new THREE.MeshPhysicalMaterial({ color: 0x8090a0, metalness: 1, roughness: 0.05, envMap: env }), s * 0.04, 0, -0.055, m).rotation.y = Math.PI;
-    add(new THREE.BoxGeometry(0.07, 0.02, 0.04), black, -s * 0.04, -0.03, 0, m);
+    // Retrovisor: base triangular negra en la esquina de la ventanilla, brazo y carcasa aerodinámica.
+    const m = new THREE.Group(); m.position.set(x - s * 0.06, y, z); exterior.add(m);
+    const sail = new THREE.Shape(); sail.moveTo(0, 0); sail.lineTo(0.12, 0); sail.lineTo(0, 0.1); sail.closePath();
+    const sg = new THREE.ExtrudeGeometry(sail, { depth: 0.015, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(-0.007, -0.02, -0.06);
+    add(sg, black, 0, 0, 0, m);
+    add(new RoundedBoxGeometry(0.05, 0.03, 0.05, 2, 0.01), black, s * 0.035, 0.005, -0.01, m);           // brazo
+    const housing = add(new RoundedBoxGeometry(0.15, 0.09, 0.075, 3, 0.034), body.mats.paint, s * 0.115, 0.03, -0.015, m);
+    housing.rotation.y = -s * 0.12; housing.scale.set(1, 1, 1);
+    const glassM = add(new THREE.PlaneGeometry(0.125, 0.07), new THREE.MeshPhysicalMaterial({ color: 0x9aa6b4, metalness: 1, roughness: 0.04, envMap: env }), s * 0.117, 0.03, -0.054, m);
+    glassM.rotation.y = Math.PI - s * 0.12;
   }
 
   // ---------- Ruedas: pivote (dirección) -> giro (rodar) ----------

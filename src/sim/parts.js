@@ -7,10 +7,10 @@ export const CARS = {
     engine: { peakTorque: 230, peakRpm: 5000, redline: 7200 }, wheelX: 0.75, wheelRadius: 0.31, rim: 'five',
     info: 'Coupé ligero de propulsión trasera. Equilibrado y fácil de derrapar.' },
   tora: { name: 'Tora GT4', price: 180000, mass: 1480, drive: 'AWD', grip: 1.12,
-    engine: { peakTorque: 330, peakRpm: 4600, redline: 7000 }, wheelX: 0.8, wheelRadius: 0.33, rim: 'mesh',
+    engine: { peakTorque: 330, peakRpm: 4600, redline: 7000 }, wheelX: 0.78, wheelRadius: 0.32, rim: 'mesh',
     info: 'Gran turismo pesado con tracción total. Mucho empuje y muy estable.' },
   hoshi: { name: 'Hoshi SR', price: 90000, mass: 960, drive: 'FWD', grip: 0.95,
-    engine: { peakTorque: 172, peakRpm: 6400, redline: 8200 }, wheelX: 0.76, wheelRadius: 0.32, rim: 'fan',
+    engine: { peakTorque: 172, peakRpm: 6400, redline: 8200 }, wheelX: 0.75, wheelRadius: 0.295, rim: 'fan',
     info: 'Compacto muy ligero de tracción delantera. Gira rápido y estira mucho de vueltas.' },
 };
 export const CAR_IDS = ['kaze', 'tora', 'hoshi'];
