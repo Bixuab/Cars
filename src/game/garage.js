@@ -17,14 +17,9 @@ export class Garage {
     scene.background = new THREE.Color(0x08070c);
     this.camera = new THREE.PerspectiveCamera(50, size.w / size.h, 0.05, 100);
     this.buildRoom();
-    this.car = buildCar();
-    this.car.lights.forEach(l => { l.intensity = 0; });
-    this.car.root.traverse(o => { if (o.material?.emissiveIntensity > 1) o.material = o.material.clone(), o.material.emissiveIntensity = 0.15, o.material.color.multiplyScalar(0.35); }); // faros apagados
-    this.car.root.position.y = 0.58;
-    this.car.wheels.forEach(w => { w.pivot.position.y = -0.25; });
     this.engine = buildEngine();
-    this.car.root.add(this.engine.group);
-    scene.add(this.car.root);
+    this.view = 'engine'; // 'engine' = vano motor; 'car' = coche entero
+    this.setCar('kaze');
 
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, this.camera));
@@ -36,6 +31,20 @@ export class Garage {
     addEventListener('pointerdown', e => { if (this.active && e.target.id === 'game') this.dragging = true; });
     addEventListener('pointerup', () => { this.dragging = false; });
     addEventListener('pointermove', e => { if (this.dragging) { this.yaw -= e.movementX * 0.008; this.pitch = Math.min(1.2, Math.max(0.1, this.pitch + e.movementY * 0.006)); } });
+  }
+
+  // Pone en la plataforma el coche elegido (con su motor bajo el capó).
+  setCar(id, opts = {}) {
+    if (this.car) { this.scene.remove(this.car.root); this.car.root.remove(this.engine.group); }
+    this.car = buildCar(id, opts);
+    this.car.lights.forEach(l => { l.intensity = 0; });
+    this.car.setPopups?.(0);
+    this.car.root.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.emissiveIntensity > 1) o.material = o.material.clone(), o.material.emissiveIntensity = 0.15, o.material.color.multiplyScalar(0.35); }); // faros apagados
+    this.car.root.position.y = 0.58;
+    this.car.wheels.forEach(w => { w.pivot.position.y = -0.25; });
+    this.engine.group.position.y = this.car.design.engineY || 0;
+    this.car.root.add(this.engine.group);
+    this.scene.add(this.car.root);
   }
 
   buildRoom() {
@@ -129,9 +138,12 @@ export class Garage {
     this.hood = Math.min(1, this.hood + dt * 1.2);
     this.car.setHood(1 - (1 - this.hood) ** 3);
     if (!this.dragging) this.yaw += dt * 0.12 + (pad?.axes?.[2] || 0) * dt * 2;
-    const target = new THREE.Vector3(-0.1, 0.62, 1.45); // centro del vano motor
-    const h = Math.cos(this.pitch) * this.dist;
-    this.camera.position.set(target.x + Math.sin(this.yaw) * h, target.y + Math.sin(this.pitch) * this.dist, target.z + Math.cos(this.yaw) * h);
+    const car = this.view === 'car';
+    if (car) this.car.setHood(0);
+    const target = car ? new THREE.Vector3(0, 0.6, 0) : new THREE.Vector3(-0.1, 0.62, 1.45); // coche entero o centro del vano motor
+    const dist = car ? this.dist * 1.75 : this.dist, pitch = car ? Math.min(this.pitch, 0.45) : this.pitch;
+    const h = Math.cos(pitch) * dist;
+    this.camera.position.set(target.x + Math.sin(this.yaw) * h, target.y + Math.sin(pitch) * dist, target.z + Math.cos(this.yaw) * h);
     this.camera.lookAt(target);
   }
   render() { this.composer.render(); }

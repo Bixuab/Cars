@@ -32,8 +32,8 @@ export class Driver {
     const seg = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1), sleeve); g.add(m); return m; };
     const hand = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.09), skin); g.add(m); return m; };
     this.arms = [
-      { side: 1, shoulder: new THREE.Vector3(DRIVER_X + 0.21, 0.5, -0.5), upper: seg(), fore: seg(), hand: hand(), grip: new THREE.Vector3(-0.16, 0, 0.02) },
-      { side: -1, shoulder: new THREE.Vector3(DRIVER_X - 0.21, 0.5, -0.5), upper: seg(), fore: seg(), hand: hand(), grip: new THREE.Vector3(0.16, 0, 0.02) },
+      { side: 1, shoulder: new THREE.Vector3(DRIVER_X + 0.2, 0.36, -0.5), upper: seg(), fore: seg(), hand: hand(), grip: new THREE.Vector3(-0.16, 0, 0.02) },
+      { side: -1, shoulder: new THREE.Vector3(DRIVER_X - 0.2, 0.36, -0.5), upper: seg(), fore: seg(), hand: hand(), grip: new THREE.Vector3(0.16, 0, 0.02) },
     ];
     this.anim = null; // { from, to, t }
     this.leverPos = new THREE.Vector2(...GATE[1]);

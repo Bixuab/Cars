@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CarPhysics } from './sim/carPhysics.js';
 import { Input } from './game/input.js';
-import { buildCar } from './game/carModel.js';
+import { buildCar, initCarEnv } from './game/carModel.js';
 import { buildCockpit, EYE } from './game/cockpit.js';
 import { buildCity, REFLECT_LAYER } from './game/city.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -48,10 +48,17 @@ async function boot() {
   composer.addPass(new OutputPass());
 
   const car = new CarPhysics(RAPIER, world, city.spawn, city.spawnYaw);
-  const model = buildCar();
+  initCarEnv(renderer);
+  const save0 = loadGame();
+  let model = buildCar(save0.car || 'kaze');
   scene.add(model.root);
-  const cockpit = buildCockpit();
+  const cockpit = buildCockpit(model.design, save0.trim || 'negro');
   model.root.add(cockpit.group);
+  // Cambia el modelo visible (el garaje lo usa al elegir coche).
+  const swapCar = (id, opts) => {
+    scene.remove(model.root); model.root.remove(cockpit.group);
+    model = buildCar(id, opts); scene.add(model.root); model.root.add(cockpit.group); cockpit.setDesign(model.design, opts?.trim);
+  };
 
   const driver = new Driver(cockpit);
   const audio = new CarAudio();
@@ -64,7 +71,7 @@ async function boot() {
   const speedEl = document.getElementById('speed');
 
   // ---------- Encargos ----------
-  const save = loadGame();
+  const save = save0;
   const missions = new MissionSystem(city.stops, rng(Date.now() % 100000));
   missions.money = save.money;
   const accept = () => {
@@ -183,7 +190,7 @@ async function boot() {
     if (firstPerson) {
       camera.position.copy(EYE).applyMatrix4(model.root.matrixWorld);
       tmpQ.copy(model.root.quaternion);
-      camera.quaternion.copy(tmpQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.07, Math.PI, 0)));
+      camera.quaternion.copy(tmpQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.04, Math.PI, 0)));
     } else {
       chase.set(0, 2.4, -6.5).applyQuaternion(model.root.quaternion).add(model.root.position);
       camera.position.lerp(chase, 0.12);
@@ -198,7 +205,7 @@ async function boot() {
   });
 
   // Para pruebas automáticas.
-  window.__game = { car, input, driver, audio, city, camera, renderer, THREE, missions, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
+  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
   window.__debug = () => {
     const p = car.body.translation();
     return { kmh: +(car.speed * 3.6).toFixed(1), gear: car.engine.gear, rpm: Math.round(car.engine.rpm), up: +car.upY().toFixed(3), x: +p.x.toFixed(1), z: +p.z.toFixed(1) };
