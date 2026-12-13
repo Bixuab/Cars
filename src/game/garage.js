@@ -44,6 +44,8 @@ export class Garage {
     this.car.wheels.forEach(w => { w.pivot.position.y = -0.25; });
     this.engine.group.position.y = this.car.design.engineY || 0;
     this.car.root.add(this.engine.group);
+    // Lámpara de taller colgada sobre el vano motor.
+    const lamp = new THREE.PointLight(0xfff2e0, 2.2, 2.6, 1.6); lamp.position.set(0, 0.9, 1.4); this.car.root.add(lamp);
     this.scene.add(this.car.root);
   }
 
@@ -75,7 +77,7 @@ export class Garage {
       const l = new THREE.PointLight(0xe8f0ff, 14, 14, 1.4); l.position.set(px, 5.4, pz); s.add(l);
     }
     s.add(new THREE.HemisphereLight(0x6a6090, 0x201820, 0.8));
-    const spot = new THREE.SpotLight(0xfff0d8, 12, 10, 0.5, 0.6, 1.4); spot.position.set(0.4, 4, 2.6); spot.target.position.set(0, 0.6, 1.4); s.add(spot, spot.target);
+    const spot = new THREE.SpotLight(0xfff0d8, 4.5, 10, 0.5, 0.7, 1.4); spot.position.set(0.4, 4, 2.6); spot.target.position.set(0, 0.6, 1.4); s.add(spot, spot.target);
     // Neón del garaje.
     const nc = document.createElement('canvas'); nc.width = 256; nc.height = 64;
     const nx = nc.getContext('2d'); nx.fillStyle = '#ff3fd0'; nx.font = 'bold 44px "WenQuanYi Zen Hei","Hiragino Sans","Yu Gothic",sans-serif'; nx.textAlign = 'center'; nx.textBaseline = 'middle'; nx.fillText('ガレージ', 128, 34);

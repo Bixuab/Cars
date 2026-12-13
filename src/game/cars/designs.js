@@ -19,7 +19,7 @@ export const DESIGNS = {
     // Cabina: base del parabrisas, borde superior, techo, luneta.
     cabin: { wsBase: [0.95, 0.3], wsTop: [0.1, 0.76], roofEnd: [-0.7, 0.76], rear: [-1.62, 0.37], baseW: 1.5, tumble: 0.24, bPillar: -0.42 },
     headlights: 'popup', taillights: 'bar', spoiler: 'duck', exhaust: [[-0.5, 1]],
-    stripe: null, hoodVent: false, engineY: -0.09,
+    stripe: null, hoodVent: false, engineY: -0.08,
     stats: { mass: 1150, hp: 1, drive: 'RWD', grip: 1.0 },
   },
   // Gran turismo ancho y pesado, tracción total, aletas ensanchadas y alerón grande.

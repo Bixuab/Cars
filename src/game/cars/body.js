@@ -150,8 +150,8 @@ function cabinTexture(d, color, outline) {
 
 export function paintMaterial(color, env, map = null) {
   return new THREE.MeshPhysicalMaterial({
-    color: map ? 0xffffff : color, map, metalness: 0.45, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.07,
-    envMap: env, envMapIntensity: 1.1,
+    color: map ? 0xffffff : color, map, metalness: 0.35, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08,
+    envMap: env, envMapIntensity: 0.8,
   });
 }
 
@@ -197,7 +197,7 @@ export function buildBody(d, color, env) {
   const dark = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.9 });
   const darkBox = (w, h, dd, px, py, pz, parent = exterior) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), dark); o.position.set(px, py, pz); parent.add(o); return o; };
   darkBox(2 * (hw - fw) + 0.04, 0.04, hoodFront - cut, 0, -0.2, (hoodFront + cut) / 2);
-  for (const zw of d.wheels.z) darkBox(2 * hw - 0.42, 0.55, d.archR * 2 - 0.04, 0, -0.12, zw);
+  darkBox(2 * hw - 0.42, 0.55, d.archR * 2 - 0.04, 0, -0.12, d.wheels.z[1]); // paso de rueda trasero (el delantero lo cierran las paredes del vano)
   for (const s of [1, -1]) darkBox(0.03, 0.5, hoodFront - cut, s * (hw - fw - 0.02), 0.0, (hoodFront + cut) / 2); // paredes interiores del vano
   darkBox(2 * hw - 0.2, 0.03, d.length[0] - d.length[1] - 0.4, 0, d.sill + 0.02, (d.length[0] + d.length[1]) / 2); // bajos
   darkBox(2 * (hw - door), 0.03, cut - cabBack, 0, -0.16, (cut + cabBack) / 2); // suelo del habitáculo
