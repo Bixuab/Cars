@@ -23,6 +23,7 @@ import { normalizeSave } from './sim/shop.js';
 import { EXHAUSTS } from './sim/parts.js';
 import { RaceSystem, buildRoute, skillFor, BETS, CP_RADIUS } from './sim/race.js';
 import { ROAD_LINES } from './sim/grid.js';
+import { Radio } from './game/radio.js';
 
 // Factor de pixelado: se renderiza a 1/PIXEL de la resolución y se amplía sin suavizar.
 const PIXEL = 2.5;
@@ -72,9 +73,15 @@ async function boot() {
 
   const input = new Input();
   const hud = document.getElementById('hud');
-  hud.innerHTML = `<div id="speed"></div><div id="help">W/S o flechas: gas/freno · A/D: girar · Espacio: freno de mano · C: cámara · R: recolocar · M: auto/manual · E/Q: subir/bajar marcha · F: FPS · Enter: aceptar encargo · Mando compatible</div>`;
+  hud.innerHTML = `<div id="speed"></div><div id="help">W/S o flechas: gas/freno · A/D: girar · Espacio: freno de mano · C: cámara · R: recolocar · M: auto/manual · E/Q: subir/bajar marcha · F: FPS · Enter: aceptar · G/H/L: radio · Mando compatible</div>`;
   input.buildTouch(hud, () => input.touchActions);
   const speedEl = document.getElementById('speed');
+  // Radio: G emisora · H canción · L elegir carpeta de MP3 (mando: L3 emisora, R3 canción).
+  const radio = new Radio(hud);
+  radio.onChange = r => cockpit.drawRadio(r.screen());
+  input.onPress.KeyG = () => radio.next();
+  input.onPress.KeyH = () => radio.nextTrack();
+  input.onPress.KeyL = () => radio.pickFolder();
 
   // ---------- Encargos ----------
   const save = save0;
@@ -180,6 +187,7 @@ async function boot() {
     const frameDt = Math.min((now - prev) / 1000, 0.1);
     acc = Math.min(acc + frameDt, DT * 5); prev = now;
     input.poll();
+    radio.update();
     if (garage.active) {
       acc = 0;
       garage.update(frameDt, input.gamepad);
@@ -291,13 +299,13 @@ async function boot() {
   });
 
   // Para pruebas automáticas.
-  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, race, MEET, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
+  window.__game = { swapCar, getModel: () => model, car, input, driver, audio, city, camera, renderer, THREE, missions, race, MEET, radio, garage, save, GARAGE, openGarage, setFirstPerson: v => { firstPerson = v; } };
   window.__debug = () => {
     const p = car.body.translation();
     return { kmh: +(car.speed * 3.6).toFixed(1), gear: car.engine.gear, rpm: Math.round(car.engine.rpm), up: +car.upY().toFixed(3), x: +p.x.toFixed(1), z: +p.z.toFixed(1) };
   };
   const start = document.getElementById('start');
-  start.addEventListener('pointerdown', () => { audio.start(); start.remove(); canvas.focus?.(); window.focus(); });
+  start.addEventListener('pointerdown', () => { audio.start(); radio.attach(audio.ctx); start.remove(); canvas.focus?.(); window.focus(); });
   window.__ready = true;
 }
 boot();

@@ -11,11 +11,11 @@ guardado detrás de `src/game/save.js` (pasará a archivo + Steam Cloud), nada q
 - `npm run build` – compila a `dist/`
 - `npm run preview` – sirve la compilación
 - `npm test` – pruebas de física, encargos, garaje, coches y carreras (Node)
-- Pruebas en navegador (con `npm run preview` en marcha): `node tests/browser.cjs`, `tests/shift.cjs`, `tests/city.cjs`, `tests/mission.cjs`, `tests/garage.cjs`, `tests/fase2.cjs`, `tests/race.cjs`; fotos de coches: `tests/cars.cjs` (necesitan `NODE_PATH=$(npm root -g)` para Playwright)
+- Pruebas en navegador (con `npm run preview` en marcha): `node tests/browser.cjs`, `tests/shift.cjs`, `tests/city.cjs`, `tests/mission.cjs`, `tests/garage.cjs`, `tests/fase2.cjs`, `tests/race.cjs`, `tests/radio.cjs`; fotos de coches: `tests/cars.cjs` (necesitan `NODE_PATH=$(npm root -g)` para Playwright)
 
 ## Controles
-Teclado: W/S gas/freno, A/D girar, Espacio freno de mano, C cámara, R recolocar, M auto/manual, E/Q marchas, Enter aceptar encargo, F FPS.
-Mando: RT gas, LT freno, stick izq. dirección, B freno de mano, A aceptar, RB/LB marchas, Y cámara, X recolocar, View auto/manual.
+Teclado: W/S gas/freno, A/D girar, Espacio freno de mano, C cámara, R recolocar, M auto/manual, E/Q marchas, Enter aceptar, F FPS, G/H/L radio, ↑↓ apuesta.
+Mando: RT gas, LT freno, stick izq. dirección, B freno de mano, A aceptar, RB/LB marchas, Y cámara, X recolocar, View auto/manual, L3/R3 radio, cruceta ↑↓ apuesta.
 
 ## Reglas del proyecto
 - Hablar al usuario en español, corto (lee desde el móvil).
@@ -47,5 +47,7 @@ Minimapa (`src/game/minimap.js`): gira con el coche, ruta por las calles, garaje
 Carreras (`src/sim/race.js`): punto morado cerca de la salida; te paras, el rival (Shun, Tora negro) reta;
 apuesta 5.000/20.000/50.000 (↑↓ o cruceta), más apuesta = rival más rápido; cuenta atrás, controles amarillos, meta.
 Rival = coche cinemático que sigue la ruta (choca). Medidas de calles en `src/sim/grid.js`.
-Pendiente: radio con MP3.
+Radio (`src/game/radio.js`): G emisora, H canción, L elegir carpeta (mando L3/R3). Emisoras: apagada,
+Neón FM (música sintetizada, sin archivos) y Mis MP3 (carpeta local; en navegador se elige en cada sesión).
+Fase 2 completa. Investigación de modelos y plan de Steam: `docs/modelos-y-steam.md`.
 Copia del código (sin capturas) publicada como artefacto privado "Tokyo Drop: código fuente".

@@ -53,3 +53,7 @@ body.in-garage #hud > *:not(#fps){display:none}
 #race span.sel { color: #111; background: #ffe03a; padding: 0 6px; }
 #race .big { display: block; font-size: 64px; color: #ffe03a; line-height: 1.1; }
 #race .big.win { color: #5dff8a; } #race .big.lose { color: #ff4a4a; }
+
+/* Radio */
+#radioToast { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); color: #5affc8; font: 700 16px monospace;
+  background: rgba(5, 10, 8, 0.8); border: 1px solid #5affc8; padding: 4px 12px; pointer-events: none; white-space: nowrap; }

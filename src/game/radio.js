@@ -62,12 +62,10 @@ export class Radio {
 
   // Siguiente emisora (G / L3). La de MP3 sin canciones abre el selector de carpeta.
   next() {
-    let i = (this.idx + 1) % STATIONS.length;
-    if (STATIONS[i].id === 'mp3' && !this.tracks.length) {
-      this.toast('MIS MP3: pulsa L para elegir tu carpeta de música');
-      i = (i + 1) % STATIONS.length;
-    }
+    let i = (this.idx + 1) % STATIONS.length, skipped = false;
+    if (STATIONS[i].id === 'mp3' && !this.tracks.length) { i = (i + 1) % STATIONS.length; skipped = true; }
     this.setStation(i);
+    if (skipped) this.toast(`MIS MP3: pulsa L para elegir tu carpeta · ${this.label()}`);
   }
   setStation(i) { this.idx = i; this.apply(); this.toast(this.label()); }
   nextTrack() {
