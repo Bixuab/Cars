@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Engine } from '../sim/engine.js';
 import { DRIVER_X } from './cockpit.js';
 
-const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9, emissive: c, emissiveIntensity: 0.35 });
+const mat = (c, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...e });
 const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 const clamp01 = t => Math.min(1, Math.max(0, t));
 
@@ -16,24 +16,35 @@ export class Driver {
   constructor(cockpit) {
     this.cockpit = cockpit;
     const g = cockpit.group;
-    // Palanca: pivote en la base.
+    // Palanca corta deportiva: pivote en la base, sobre la consola, con fuelle de piel.
     this.lever = new THREE.Group();
-    this.lever.position.set(0.02, 0.31, 0.1);
+    this.lever.position.set(0.03, 0.15, 0.0);
     g.add(this.lever);
-    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.15, 0.02), mat(0x777784));
-    stick.position.y = 0.075; this.lever.add(stick);
-    this.knob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.028, 0), mat(0x202028));
-    this.knob.position.y = 0.16; this.lever.add(this.knob);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.09), mat(0x1a1a20));
-    boot.position.set(0.02, 0.31, 0.1); g.add(boot);
+    const chrome = mat(0x9aa0aa, { metalness: 0.9, roughness: 0.25 });
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.13, 12), chrome);
+    stick.position.y = 0.065; this.lever.add(stick);
+    this.knob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 20, 14), mat(0x18181c, { roughness: 0.35 }));
+    this.knob.scale.set(1, 0.9, 1); this.knob.position.y = 0.14; this.lever.add(this.knob);
+    const boot = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.07, 16, 1, true), mat(0x141416, { roughness: 0.9, side: THREE.DoubleSide }));
+    boot.position.y = 0.025; this.lever.add(boot);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 8, 24).rotateX(Math.PI / 2), chrome);
+    ring.position.set(0.03, 0.15, 0.0); g.add(ring);
 
-    // Brazos: hombro -> codo -> mano.
-    const sleeve = mat(0x2d2648), skin = mat(0xb88866);
-    const seg = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1), sleeve); g.add(m); return m; };
-    const hand = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.09), skin); g.add(m); return m; };
+    // Brazos: hombro -> codo -> mano. Mono de piloto y guantes, formas redondeadas.
+    const sleeve = mat(0x24203a, { roughness: 0.85 }), glove = mat(0x1a1a1e, { roughness: 0.55 }), cuff = mat(0x3a3448, { roughness: 0.7 });
+    const seg = (r) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, 1, 4, 12).rotateX(Math.PI / 2), sleeve); g.add(m); return m; };
+    const hand = () => {
+      const h = new THREE.Group(); g.add(h);
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), glove); palm.scale.set(1, 0.65, 1.25); h.add(palm);
+      const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.05, 4, 10).rotateZ(Math.PI / 2), glove); fingers.position.set(0, -0.012, 0.045); h.add(fingers);
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.03, 4, 8).rotateX(Math.PI / 2), glove); thumb.position.set(0.035, 0.012, 0.02); h.add(thumb);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.02, 16).rotateX(Math.PI / 2), cuff); c.position.z = -0.05; h.add(c);
+      return h;
+    };
+    const R = 0.185;
     this.arms = [
-      { side: 1, shoulder: new THREE.Vector3(DRIVER_X + 0.2, 0.36, -0.5), upper: seg(), fore: seg(), hand: hand(), grip: new THREE.Vector3(-0.16, 0, 0.02) },
-      { side: -1, shoulder: new THREE.Vector3(DRIVER_X - 0.2, 0.36, -0.5), upper: seg(), fore: seg(), hand: hand(), grip: new THREE.Vector3(0.16, 0, 0.02) },
+      { side: 1, shoulder: new THREE.Vector3(DRIVER_X + 0.21, 0.16, -0.64), upper: seg(0.045), fore: seg(0.04), hand: hand(), grip: new THREE.Vector3(-R, 0, 0.0) },
+      { side: -1, shoulder: new THREE.Vector3(DRIVER_X - 0.21, 0.16, -0.64), upper: seg(0.045), fore: seg(0.04), hand: hand(), grip: new THREE.Vector3(R, 0, 0.0) },
     ];
     this.anim = null; // { from, to, t }
     this.leverPos = new THREE.Vector2(...GATE[1]);
@@ -74,7 +85,7 @@ export class Driver {
       let target = onWheel;
       if (arm.side === 1 && leftBlend > 0) {
         const knob = this.tmp2.set(0, 0, 0); this.knob.localToWorld(knob); g.worldToLocal(knob);
-        knob.y += 0.025;
+        knob.y += 0.03;
         target = onWheel.clone().lerp(knob, leftBlend);
         target.y += Math.sin(leftBlend * Math.PI) * 0.05; // arco al mover la mano
       }
@@ -85,9 +96,10 @@ export class Driver {
   pose(arm, handPos) {
     const s = arm.shoulder;
     const elbow = s.clone().lerp(handPos, 0.5);
-    elbow.x += arm.side * 0.09; elbow.y -= 0.1;
+    elbow.x += arm.side * 0.1; elbow.y -= 0.09;
     place(arm.upper, s, elbow);
-    place(arm.fore, elbow, handPos);
+    const wrist = handPos.clone().sub(elbow).setLength(Math.max(0.01, elbow.distanceTo(handPos) - 0.05)).add(elbow);
+    place(arm.fore, elbow, wrist);
     arm.hand.position.copy(handPos);
     arm.hand.lookAt(this.tmp.copy(handPos).add(handPos.clone().sub(elbow)));
   }
@@ -97,6 +109,6 @@ const UP = new THREE.Vector3(0, 0, 1);
 function place(mesh, a, b) {
   const d = b.clone().sub(a), len = d.length();
   mesh.position.copy(a).addScaledVector(d, 0.5);
-  mesh.scale.set(1, 1, len);
+  mesh.scale.set(1, 1, len / 1.09);
   mesh.quaternion.setFromUnitVectors(UP, d.normalize());
 }

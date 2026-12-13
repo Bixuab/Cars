@@ -4,6 +4,7 @@ import { CarPhysics } from './sim/carPhysics.js';
 import { Input } from './game/input.js';
 import { buildCar, initCarEnv } from './game/carModel.js';
 import { buildCockpit, EYE } from './game/cockpit.js';
+import { Gauges } from './game/hud.js';
 import { buildCity, REFLECT_LAYER } from './game/city.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -73,7 +74,10 @@ async function boot() {
 
   const input = new Input();
   const hud = document.getElementById('hud');
-  hud.innerHTML = `<div id="speed"></div><div id="help">W/S o flechas: gas/freno · A/D: girar · Espacio: freno de mano · C: cámara · R: recolocar · M: auto/manual · E/Q: subir/bajar marcha · F: FPS · Enter: aceptar · G/H/L: radio · Mando compatible</div>`;
+  hud.innerHTML = `<div id="speed"></div><div id="help">W/S o flechas: gas/freno · A/D: girar · Espacio: freno de mano · C: cámara · R: recolocar · M: auto/manual · E/Q: subir/bajar marcha · F: FPS · Enter: aceptar · G/H/L: radio · I: ayuda · Mando compatible</div>`;
+  const gauges = new Gauges(hud);
+  const helpEl = document.getElementById('help');
+  setTimeout(() => helpEl.classList.add('off'), 12000); // la ayuda se oculta sola; I la muestra
   input.buildTouch(hud, () => input.touchActions);
   const speedEl = document.getElementById('speed');
   // Radio: G emisora · H canción · L elegir carpeta de MP3 (mando: L3 emisora, R3 canción).
@@ -127,7 +131,7 @@ async function boot() {
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = true; hud.appendChild(fpsEl);
   let frames = 0, fpsT = performance.now();
 
-  let firstPerson = true;
+  let firstPerson = true, fov = 72;
   // ---------- Carreras con apuesta ----------
   // Punto de encuentro (morado): te paras y el rival te reta. Sale hacia +Z por la calle 2.
   const MEET = { x: ROAD_LINES[2], z: (ROAD_LINES[0] + ROAD_LINES[1]) / 2 };
@@ -165,6 +169,7 @@ async function boot() {
   input.touchActions = { up: shiftUp, down: shiftDown, mode: toggleMode };
   input.onPress.KeyC = () => { firstPerson = !firstPerson; };
   input.onPress.KeyF = () => { fpsEl.hidden = !fpsEl.hidden; };
+  input.onPress.KeyI = () => helpEl.classList.toggle('off');
   input.onPress.KeyR = () => {
     const p = car.body.translation(), q = car.body.rotation();
     const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
@@ -182,6 +187,8 @@ async function boot() {
   addEventListener('resize', resize); resize();
 
   const tmpQ = new THREE.Quaternion(), chase = new THREE.Vector3(), look = new THREE.Vector3();
+  // Movimiento de cabeza por fuerzas G (vista de piloto): aceleración lateral y longitudinal suavizadas.
+  const head = { ax: 0, az: 0, prevV: null, off: new THREE.Vector3(), eul: new THREE.Euler(0, 0, 0, 'YXZ'), q: new THREE.Quaternion(), ofs: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.11, Math.PI, 0)) };
   let acc = 0, prev = performance.now();
   renderer.setAnimationLoop(now => {
     const frameDt = Math.min((now - prev) / 1000, 0.1);
@@ -218,6 +225,7 @@ async function boot() {
     audio.turbo(e.boost, e.turboLevel, e.shifting ? 0 : car.input.throttle);
     model.tailLight.material.emissiveIntensity = car.input.brake ? 4 : 1.2;
     speedEl.textContent = `${Math.round(kmh)} km/h · ${e.gear < 0 ? 'R' : e.gear + 'ª'} · ${Math.round(e.rpm)} rpm · ${e.mode === 'auto' ? 'AUTO' : 'MANUAL'}`;
+    gauges.draw(kmh, e.rpm, e.gear, e.spec.redline, e.boost, e.mode, e.turboLevel > 0);
 
     // Encargo: lógica, marcadores, móvil y GPS.
     // Carrera: reto, cuenta atrás, rival, puntos de control y pago.
@@ -282,10 +290,23 @@ async function boot() {
 
     model.cabin.visible = !firstPerson; cockpit.group.visible = firstPerson;
     if (firstPerson) {
-      camera.position.copy(EYE).applyMatrix4(model.root.matrixWorld);
-      tmpQ.copy(model.root.quaternion);
-      camera.quaternion.copy(tmpQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.04, Math.PI, 0)));
+      // Aceleración en ejes del coche (m/s²), filtrada para que la cabeza se mueva con inercia.
+      const v = car.body.linvel(), inv = tmpQ.copy(model.root.quaternion).invert();
+      const lv = look.set(v.x, v.y, v.z).applyQuaternion(inv);
+      if (head.prevV) {
+        const k = Math.min(1, 4 * (1 / 60));
+        head.ax += (Math.max(-12, Math.min(12, (lv.x - head.prevV.x) * 60)) - head.ax) * k;
+        head.az += (Math.max(-12, Math.min(12, (lv.z - head.prevV.z) * 60)) - head.az) * k;
+      }
+      head.prevV = (head.prevV || new THREE.Vector3()).copy(lv);
+      if (fov !== 62) { fov = 62; camera.fov = fov; camera.updateProjectionMatrix(); }
+      head.off.set(-head.ax * 0.004, 0, -head.az * 0.003);
+      camera.position.copy(EYE).add(head.off).applyMatrix4(model.root.matrixWorld);
+      head.eul.set(Math.max(-0.03, Math.min(0.03, head.az * 0.0025)), head.ax * 0.003, -head.ax * 0.0035);
+      camera.quaternion.copy(model.root.quaternion).multiply(head.ofs).multiply(head.q.setFromEuler(head.eul));
     } else {
+      if (fov !== 70) { fov = 70; camera.fov = fov; camera.updateProjectionMatrix(); }
+      head.prevV = null;
       chase.set(0, 2.4, -6.5).applyQuaternion(model.root.quaternion).add(model.root.position);
       camera.position.lerp(chase, 0.12);
       look.set(0, 0.8, 3).applyQuaternion(model.root.quaternion).add(model.root.position);
