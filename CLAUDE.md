@@ -1,7 +1,7 @@
 # Tokyo Drop
 
 Juego de conducción en Tokio de noche. Web: Three.js + Rapier (física) + Vite.
-Estilo: 3D low-poly con pixelado (render a baja resolución, ampliado sin suavizar), neones.
+Estilo: 3D con pixelado suave (render a 1/1,5 de resolución, ampliado sin suavizar; `PIXEL` en main.js), neones.
 Destino final: **Steam** (PC). Se empaquetará como app de escritorio (Electron o Tauri + Steamworks)
 cuando el juego esté maduro. Por eso: soporte de mando obligatorio (Gamepad API, Xbox/PS/Steam Deck),
 guardado detrás de `src/game/save.js` (pasará a archivo + Steam Cloud), nada que dependa del navegador web.

@@ -26,7 +26,7 @@ import { ROAD_LINES } from './sim/grid.js';
 import { Radio } from './game/radio.js';
 
 // Factor de pixelado: se renderiza a 1/PIXEL de la resolución y se amplía sin suavizar.
-const PIXEL = 2.5;
+const PIXEL = 1.5;
 const DT = 1 / 60;
 
 async function boot() {
