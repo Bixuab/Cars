@@ -18,6 +18,7 @@ import { loadGame, saveGame } from './game/save.js';
 import { rng } from './game/textures.js';
 import { Garage } from './game/garage.js';
 import { measure } from './sim/perf.js';
+import { Minimap } from './game/minimap.js';
 import { normalizeSave } from './sim/shop.js';
 import { EXHAUSTS } from './sim/parts.js';
 
@@ -86,6 +87,7 @@ async function boot() {
   const phone = new PhoneUI(hud, accept);
   phone.setMoney(missions.money);
   const markPick = new Marker(scene, 0x3ff0ff), markDrop = new Marker(scene, 0xff3fd0);
+  const minimap = new Minimap(hud);
 
   // ---------- Garaje ----------
   car.engine.turboLevel = save.turboLevel;
@@ -116,6 +118,7 @@ async function boot() {
   let frames = 0, fpsT = performance.now();
 
   let firstPerson = true;
+  let raceTarget = null; // carreras: objetivo para el minimapa
   const shiftUp = () => { if (car.engine.mode === 'manual' && !car.engine.shiftUp(car.speed)) audio.deny(); };
   const shiftDown = () => { if (car.engine.mode === 'manual' && !car.engine.shiftDown(car.speed)) audio.deny(); };
   input.onPress.KeyE = () => garage.active ? garage.nextTab(1) : shiftUp();
@@ -199,6 +202,12 @@ async function boot() {
       const fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), dx = tgt.x - p.x, dz = tgt.z - p.z;
       phone.setGps(Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz), Math.hypot(dx, dz), st === 'toPickup' || st === 'loading' ? 'Recogida' : 'Entrega');
     } else phone.setGps(null);
+    {
+      const fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y);
+      const pick = st === 'toPickup' || st === 'loading';
+      const mt = tgt ? { x: tgt.x, z: tgt.z, color: pick ? '#3ff0ff' : '#ff3fd0', name: pick ? 'Recogida' : 'Entrega' } : raceTarget?.() || null;
+      if (frames % 2 === 0) minimap.draw(p, -Math.PI / 2 - Math.atan2(fz, fx), mt, GARAGE, now / 1000);
+    }
 
     model.cabin.visible = !firstPerson; cockpit.group.visible = firstPerson;
     if (firstPerson) {
