@@ -59,11 +59,18 @@ export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperC
 
   // Cara de radios.
   const fx = tw - face, hub = 0.055, t = 0.03;
+  // Cara cóncava: el cubo queda hundido respecto al borde (como las llantas reales).
+  const conc = { five: 0.2, six: 0.17, mesh: 0.08, dish: 0, fan: 0.05 }[style] ?? 0.1, cd = Math.sin(conc) * (rr - 0.008 - hub);
   const addSpokes = (n, w0, w1, offset = 0, twist = 0, mat = metal, r0 = hub, depth = t, x = fx) => {
     const g = spokeGeo(r0, rr - 0.008, w0, w1, depth, twist);
-    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(g, mat); m.rotation.x = offset + i * Math.PI * 2 / n; m.position.x = x - depth; spin.add(m); }
+    for (let i = 0; i < n; i++) {
+      const arm = new THREE.Group(); arm.rotation.x = offset + i * Math.PI * 2 / n; spin.add(arm);
+      const m = new THREE.Mesh(g, mat); m.rotation.y = -conc; m.position.set(x - depth - Math.sin(conc) * (rr - 0.008), 0, Math.cos(conc) * 0 ); arm.add(m);
+    }
   };
-  if (style === 'five') addSpokes(5, 0.06, 0.09);
+  // Pestaña pulida del borde.
+  spin.add(new THREE.Mesh(cache(`lip${rr}`, () => lathe([[rr - 0.006, tw - 0.006], [rr + 0.004, tw + 0.004], [rr + 0.014, tw + 0.003], [rr + 0.016, tw - 0.006]], 40)), new THREE.MeshPhysicalMaterial({ color: 0xe6e8ee, metalness: 1, roughness: 0.12, envMap: env })));
+  if (style === 'five') { addSpokes(5, 0.024, 0.03, 0.2); addSpokes(5, 0.024, 0.03, -0.2); } // cinco radios dobles
   if (style === 'six') { addSpokes(6, 0.022, 0.03, 0.09); addSpokes(6, 0.022, 0.03, -0.09); }
   if (style === 'mesh') { addSpokes(10, 0.014, 0.014, 0, 0.05, metal, hub, 0.02); addSpokes(10, 0.014, 0.014, 0, -0.05, metal, hub, 0.02, fx - 0.008); }
   if (style === 'dish') addSpokes(8, 0.03, 0.04, 0, 0, metal, hub, 0.025, tw - 0.075);
@@ -73,10 +80,10 @@ export function buildWheel(radius, style = 'five', rimColor = 0xc9ccd4, caliperC
     addSpokes(12, 0.02, 0.05, 0, 0.04);
   }
   // Cubo, tapacubos y 5 tuercas.
-  spin.add(new THREE.Mesh(cache('hub', () => new THREE.CylinderGeometry(hub + 0.01, hub + 0.016, 0.03, 16).rotateZ(Math.PI / 2)), metal).translateX(fx - 0.012));
-  const cap = new THREE.Mesh(cache('cap', () => new THREE.CylinderGeometry(0.026, 0.03, 0.012, 12).rotateZ(Math.PI / 2)), darkMetal); cap.position.x = fx + 0.008; spin.add(cap);
+  spin.add(new THREE.Mesh(cache('hub', () => new THREE.CylinderGeometry(hub + 0.01, hub + 0.016, 0.03, 16).rotateZ(Math.PI / 2)), metal).translateX(fx - 0.012 - cd));
+  const cap = new THREE.Mesh(cache('cap', () => new THREE.CylinderGeometry(0.026, 0.03, 0.012, 12).rotateZ(Math.PI / 2)), darkMetal); cap.position.x = fx + 0.008 - cd; spin.add(cap);
   const nutG = cache('nut', () => new THREE.CylinderGeometry(0.008, 0.008, 0.016, 6).rotateZ(Math.PI / 2));
-  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.3, n = new THREE.Mesh(nutG, darkMetal); n.position.set(fx + 0.004, Math.cos(a) * 0.042, Math.sin(a) * 0.042); spin.add(n); }
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.3, n = new THREE.Mesh(nutG, darkMetal); n.position.set(fx + 0.004 - cd, Math.cos(a) * 0.042, Math.sin(a) * 0.042); spin.add(n); }
 
   // Disco de freno (gira) y pinza (fija, arriba-detrás).
   spin.add(new THREE.Mesh(cache(`disc${rr}`, () => new THREE.CylinderGeometry(rr - 0.045, rr - 0.045, 0.022, 28).rotateZ(Math.PI / 2).translate(fx - 0.06, 0, 0)), disc));

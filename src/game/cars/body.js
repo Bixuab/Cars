@@ -226,15 +226,46 @@ export function buildBody(d, color, env) {
   const ghD = { ...d, flare: 0 };
   const gHalf = y => C.baseW / 2 * (1 - C.tumble * Math.max(0, (y - C.wsBase[1]) / (C.wsTop[1] - C.wsBase[1])));
   const G = (y, z) => gHalf(y) * Math.min(1, widthScale(ghD, belt - 0.2, z) + 0.05);
-  // Esquinas redondeadas en planta (morro y cola).
-  const RC = 0.3;
+  // Esquinas en planta (morro y cola): radio pequeño, como en un coche real (no una pastilla).
+  const RC = 0.17;
   const plan = z => {
     let k = 0;
     if (z > zt - RC) k = RC - Math.sqrt(Math.max(0, RC * RC - (z - (zt - RC)) ** 2));
     if (z < zr + RC) k = RC - Math.sqrt(Math.max(0, RC * RC - (zr + RC - z) ** 2));
     return k;
   };
-  const X = (y, z) => Math.max(0.05, hw * widthScale(d, y, z) - plan(z));
+  // Ancho máximo (en el nervio lateral) solo según z; ensanche de aletas aparte.
+  const zfW = d.nose.tip[0] - 0.55, zrW = d.tail.mid[0] + 0.45;
+  const baseW = z => {
+    let s = 1;
+    if (z > zfW) s -= 0.07 * ((z - zfW) / 0.55) ** 2;
+    if (z < zrW) s -= 0.06 * ((zrW - z) / 0.45) ** 2;
+    return Math.max(0.06, hw * s - plan(z));
+  };
+  const flareAt = z => d.flare ? d.flare * Math.max(...d.wheels.z.map(zw => Math.exp(-(((z - zw) / 0.6) ** 2)))) * hw : 0;
+  const beltAt = z => lerpPts(d.belt, z);
+
+  // Sección real: bajos planos, faldón con esquina viva, costado inferior abombado hasta el nervio (arista),
+  // costado superior que se cierra hacia el hombro, hombro de radio pequeño, aleta/capó con junta y techo.
+  function levels(z) {
+    const cy = cutY(outline, z); if (!cy) return null;
+    const [yb, bt] = cy, h = bt - yb;
+    const drop = Math.min(0.022, h * 0.12), r2 = Math.min(0.016, h * 0.08);
+    const yRk = yb + Math.min(0.085, h * 0.22);
+    const yS = bt - drop - r2;
+    const yC = Math.min(Math.max(beltAt(z) - 0.15, yb + h * 0.42), yS - h * 0.18);
+    const W = baseW(z), fl = flareAt(z), Wc = W + fl;
+    return { yb, bt, h, drop, r2, yRk, yC, yS, W, fl, Wc };
+  }
+  function sideX(y, z, L = levels(z)) {
+    if (!L) return 0.05;
+    const { yb, yRk, yC, yS, Wc, fl } = L;
+    const xR1 = Wc - 0.045, xR0 = xR1 - 0.03;
+    if (y <= yRk) { const t = Math.max(0, (y - yb) / (yRk - yb)); return xR0 + (xR1 - xR0) * Math.sin(t * Math.PI / 2); }
+    if (y <= yC) { const t = (y - yRk) / (yC - yRk); return Wc - 0.045 * (1 - t) ** 2; }
+    const t = Math.min(1, (y - yC) / (yS - yC)); return Wc - (0.032 + 0.65 * fl) * t ** 1.15;
+  }
+  const X = (y, z) => Math.max(0.05, sideX(y, z));
 
   // Cortes a lo largo: cada 2 cm (más densos en los extremos).
   const zs = [];
@@ -243,42 +274,50 @@ export function buildBody(d, color, env) {
   for (const z of [cut, cut - 0.012, hoodFront, hoodFront + 0.012, C.wsBase[0] + 0.004]) zs.push(z);
   zs.sort((a, b) => a - b);
 
-  // Sección derecha (de abajo en el centro a arriba en el centro); misma cantidad de puntos siempre.
-  const N = { b: 4, r: 6, s: 18, h: 6, g: 12, c: 12 };
+  // Mitad derecha del anillo (de abajo en el centro a arriba en el centro); misma cantidad de puntos siempre.
+  const N = { b: 4, r: 6, s: 14, k: 10, h: 6, g: 13, c: 20 };
   const TAGS = [];
   for (const [k, n] of Object.entries(N)) for (let i = 0; i < n; i++) TAGS.push(k);
   TAGS.push('c'); // centro de arriba
+  const first = k => TAGS.indexOf(k);
+  // Aristas vivas (normal partida): faldón, nervio lateral, hombro→techo, junta capó/aleta o marco del cristal.
+  const CREASE = new Set([first('s'), first('k'), first('c'), first('g') + 2]);
+  const xFend = hw - fw;
   function section(z) {
-    const cy = cutY(outline, z); if (!cy) return null;
-    const [yb, bt] = cy, cab = cabTop(z), gh = cab !== null && cab > bt + 0.004;
-    const yt = gh ? cab : bt, h = bt - yb;
+    const L = levels(z); if (!L) return null;
+    const { yb, bt, h, drop, r2, yRk, yC, yS } = L;
+    const cab = cabTop(z), gh = cab !== null && cab > bt + 0.004;
+    const yt = gh ? cab : bt;
     const P = [];
-    const r1 = Math.min(0.11, h * 0.32), r2 = Math.min(gh ? 0.035 : 0.07, h * 0.3);
-    const yEdge = gh ? bt : bt - Math.min(0.03, h * 0.15);
-    const xLow = X(yb + r1, z), xBot = Math.max(0.04, xLow - r1 * 0.9);
+    const xR0 = sideX(yb, z, L), rc = Math.min(0.022, (yRk - yb) * 0.4), xBot = Math.max(0.03, xR0 - rc);
     for (let i = 0; i < N.b; i++) P.push([xBot * i / N.b, yb]);
-    for (let i = 0; i < N.r; i++) { const a = (i / N.r) * Math.PI / 2; P.push([xBot + (xLow - xBot) * Math.sin(a), yb + r1 * (1 - Math.cos(a))]); }
-    for (let i = 0; i < N.s; i++) { const y = yb + r1 + (yEdge - r2 - yb - r1) * i / N.s; P.push([X(y, z), y]); }
-    const xs = X(yEdge - r2, z);
+    for (let i = 0; i < N.r; i++) {
+      if (i < 3) { const a = (i / 3) * Math.PI / 2; P.push([xBot + rc * Math.sin(a), yb + rc * (1 - Math.cos(a))]); }
+      else { const t = (i - 2) / 4, y = yb + rc + (yRk - yb - rc) * t; P.push([sideX(y, z, L), y]); }
+    }
+    for (let i = 0; i < N.s; i++) { const y = yRk + (yC - yRk) * i / N.s; P.push([sideX(y, z, L), y]); }
+    for (let i = 0; i < N.k; i++) { const y = yC + (yS - yC) * i / N.k; P.push([sideX(y, z, L), y]); }
+    const xU = sideX(yS, z, L);
+    for (let i = 0; i < N.h; i++) { const a = (i / N.h) * Math.PI / 2; P.push([xU - r2 + r2 * Math.cos(a), yS + r2 * Math.sin(a)]); }
+    const xe0 = xU - r2, yEdge = yS + r2;
     if (gh) {
-      const gb = Math.min(G(bt + 0.01, z), xs - r2 * 0.6);
-      for (let i = 0; i < N.h; i++) {
-        const t = i / N.h;
-        if (t < 0.6) { const a = (t / 0.6) * Math.PI / 2; P.push([xs - r2 + r2 * Math.cos(a), yEdge - r2 + r2 * Math.sin(a)]); }
-        else P.push([xs - r2 + (gb - (xs - r2)) * (t - 0.6) / 0.4, yEdge]);
-      }
-      const rr = Math.min(0.06, (yt - bt) * 0.35), yE = yt - rr;
-      for (let i = 0; i < N.g; i++) { const y = bt + (yE - bt) * i / N.g; P.push([Math.min(G(y, z), gb), y]); }
+      const gb = Math.min(G(bt + 0.01, z), xe0 - 0.02);
+      P.push([xe0, yEdge], [gb + 0.012, bt + 0.004]);                       // moldura de cintura
+      const rr = Math.min(0.04, (yt - bt) * 0.3), yE = yt - rr;
+      const ng = N.g - 2;
+      for (let i = 0; i < ng; i++) { const y = bt + 0.008 + (yE - bt - 0.008) * i / ng; P.push([Math.min(G(y, z), gb), y]); }
       const xe = Math.min(G(yE, z), gb);
       for (let i = 0; i < N.c; i++) {
         const t = i / N.c;
-        if (t < 0.3) { const a = (t / 0.3) * Math.PI / 2; P.push([xe - rr * 0.8 * (1 - Math.cos(a)), yE + rr * Math.sin(a) * 0.75]); }
-        else { const xx = (xe - rr * 0.8) * (1 - (t - 0.3) / 0.7); P.push([xx, yE + rr * 0.75 + (yt - yE - rr * 0.75) * (1 - (xx / (xe - rr * 0.8)) ** 2)]); }
+        if (t < 0.34) { const a = (t / 0.34) * Math.PI / 2; P.push([xe - rr * 0.85 * (1 - Math.cos(a)), yE + rr * Math.sin(a) * 0.8]); }
+        else { const x0 = xe - rr * 0.85, xx = x0 * (1 - (t - 0.34) / 0.66); P.push([xx, yE + rr * 0.8 + (yt - yE - rr * 0.8) * (1 - (xx / x0) ** 2)]); }
       }
     } else {
-      for (let i = 0; i < N.h; i++) { const a = (i / N.h) * Math.PI / 2; P.push([xs - r2 + r2 * Math.cos(a), yEdge - r2 + r2 * Math.sin(a)]); }
-      const xe = xs - r2, n = N.g + N.c;
-      for (let i = 0; i < n; i++) { const xx = xe * (1 - i / n); P.push([xx, yEdge + (bt - yEdge) * (1 - (xx / xe) ** 2)]); }
+      // Cresta de la aleta y junta con el capó/maletero (escalón de 4 mm).
+      const xF = Math.min(xFend, xe0 - 0.03), yF = yEdge + Math.min(0.01, h * 0.05);
+      for (let i = 0; i < N.g; i++) { const t = i / N.g; P.push([xe0 + (xF + 0.006 - xe0) * t, yEdge + (yF - yEdge) * Math.sin(t * Math.PI / 2)]); }
+      const yH = yF - Math.min(0.006, h * 0.03);
+      for (let i = 0; i < N.c; i++) { const xx = xF * (1 - i / N.c); P.push([xx, yH + (bt - yH) * (1 - (xx / xF) ** 2)]); }
     }
     P.push([0, yt]);
     return { P, gh, yb, bt, yt };
@@ -299,6 +338,14 @@ export function buildBody(d, color, env) {
     return nn;
   }));
 
+  // Normal en una arista viva: tangente del anillo solo hacia un lado (side 1: hacia j+1).
+  const creaseN = (i, j, side) => {
+    const ring = verts[i], a = verts[Math.min(i + 1, verts.length - 1)][j], b = verts[Math.max(i - 1, 0)][j];
+    const tz = a.clone().sub(b);
+    const tr = side > 0 ? ring[(j + 1) % ringN].clone().sub(ring[j]) : ring[j].clone().sub(ring[(j - 1 + ringN) % ringN]);
+    return tr.cross(tz).normalize();
+  };
+
   // Ventanas: dentro (cristal), banda (junta negra), fuera (chapa).
   const winSide = (y, z) => {
     if (y < belt - 0.005) return 'out';
@@ -312,6 +359,8 @@ export function buildBody(d, color, env) {
   const wheelZ = d.wheels.z, R = d.archR;
   const inArch = (y, z) => wheelZ.some(wz => Math.hypot(z - wz, y - WHEEL_Y) < R);
 
+  // Hueco real de la toma de aire delantera: [medio ancho, y baja, y alta].
+  const INTAKE = { popup: [hw * 0.6, -0.36, -0.2], slim: [hw * 0.66, -0.36, -0.17], round: [hw * 0.5, -0.34, -0.2] }[d.headlights] || null;
   const groups = { ext: [], cab: [], hood: [] }; // listas de [a,b,c, material]
   const MAT = { paint: 0, glass: 1, trim: 2, under: 3 };
   for (let i = 0; i < verts.length - 1; i++) {
@@ -324,12 +373,18 @@ export function buildBody(d, color, env) {
       const gh = s0.gh && s1.gh;
       let mat = MAT.paint, part = 'ext';
       if (tag === 'b') { const fny = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(D, A)).normalize().y; if (Math.abs(fny) > 0.6) mat = MAT.under; }
-      if ((tag === 'r' || tag === 's' || tag === 'b') && inArch(cyy, cz) && (tag !== 'b' || Math.abs(cx) > 0.45)) continue; // paso de rueda
+      if ((tag === 'r' || tag === 's' || tag === 'k' || tag === 'b') && inArch(cyy, cz) && (tag !== 'b' || Math.abs(cx) > 0.45)) continue; // paso de rueda
+      if (INTAKE && cz > zt - 0.3 && Math.abs(cx) < INTAKE[0] && cyy > INTAKE[1] && cyy < INTAKE[2]) { // toma de aire hueca
+        const fnz = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(D, A)).normalize().z;
+        if (Math.abs(fnz) > 0.5) continue;
+      }
       if (gh && (tag === 'g' || tag === 'c' || (tag === 'h' && cyy > s0.bt + 0.002))) {
         part = 'cab';
+        const li = Math.min(ringIdx(j), ringIdx(j1));
+        if (li === first('g') || li === first('g') + 1) mat = MAT.trim; // moldura de cintura negra
       }
       if (!gh && (tag === 'c' || tag === 'g') && cz > cut && cz < hoodFront && Math.abs(cx) < hw - fw) part = 'hood';
-      groups[part].push([[i, j], [i, j1], [i + 1, j1], mat], [[i, j], [i + 1, j1], [i + 1, j], mat]);
+      groups[part].push([[i, j], [i, j1], [i + 1, j1], mat, j], [[i, j], [i + 1, j1], [i + 1, j], mat, j]);
     }
   }
   // Tapas de los extremos (abanico).
@@ -365,13 +420,14 @@ export function buildBody(d, color, env) {
     list.sort((a, b) => a[3] - b[3]);
     const pos = [], nor = [], uv = [], g = new THREE.BufferGeometry();
     let start = 0, cur = -1, count = 0;
-    for (const [a, b, c, m] of list) {
+    for (const [a, b, c, m, qj] of list) {
       if (m !== cur) { if (cur >= 0) g.addGroup(start, count, cur); cur = m; start = pos.length / 3; count = 0; }
       const fn = new THREE.Vector3(), pa = verts[a[0]][a[1]], pb = verts[b[0]][b[1]], pc = verts[c[0]][c[1]];
       fn.subVectors(pb, pa).cross(new THREE.Vector3().subVectors(pc, pa)).normalize();
       const cxx = (pa.x + pb.x + pc.x) / 3, cyy = (pa.y + pb.y + pc.y) / 3, czz = (pa.z + pb.z + pc.z) / 3;
       for (const [si, ri] of [a, b, c]) {
-        const v = verts[si][ri], nn = nrm[si][ri];
+        const v = verts[si][ri];
+        const nn = qj != null && ri < ringN && CREASE.has(ringIdx(ri)) ? creaseN(si, ri, ri === qj ? 1 : -1) : nrm[si][ri];
         // Arista viva si la normal suave se aleja mucho de la de la cara (bordes de pasos de rueda, cortes).
         const useN = nn.dot(fn) > 0.5 ? nn : fn;
         pos.push(v.x - offset[0], v.y - offset[1], v.z - offset[2]); nor.push(useN.x, useN.y, useN.z);
@@ -454,5 +510,12 @@ export function buildBody(d, color, env) {
     for (const { z, s: sc } of list) if (halfAt(sc.P, y) >= Math.abs(xx)) return z;
     return front ? zt : zr;
   };
-  return { surfZ, tailMat: paintD, exterior, cabin, hood, hoodLine, mats, top, topAt: z => topAt(top, z), cut, hoodFront, hw, gHalf, X };
+  // y de la superficie de arriba en (x, z) (capó, aletas, maletero): para piezas enrasadas.
+  const surfY = (xx, z) => {
+    let best = secs[0]; for (const o of secs) if (Math.abs(o.z - z) < Math.abs(best.z - z)) best = o;
+    const P = best.s.P, ax = Math.abs(xx);
+    for (let k = first('h'); k < P.length - 1; k++) { const [x0, y0] = P[k], [x1, y1] = P[k + 1]; if ((ax - x0) * (ax - x1) <= 0 && x0 !== x1) return y0 + (y1 - y0) * (ax - x0) / (x1 - x0); }
+    return best.s.bt;
+  };
+  return { surfZ, surfY, intake: INTAKE, tailMat: paintD, exterior, cabin, hood, hoodLine, mats, top, topAt: z => topAt(top, z), cut, hoodFront, hw, gHalf, X };
 }

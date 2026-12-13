@@ -70,7 +70,15 @@ export function buildCar(designId = 'kaze', opts = {}) {
       const slope = Math.atan2(body.topAt(z0 + 0.1) - body.topAt(z0 - 0.1), 0.2);
       pivot.rotation.x = -slope;
       const pod = new THREE.Group(); pivot.add(pod);
-      add(new THREE.BoxGeometry(0.34, 0.11, 0.2), body.mats.paint, 0, -0.055, 0.1, pod);
+      // Tapa enrasada con el capó (sigue su curva) y junta negra alrededor; caja negra debajo.
+      pivot.updateMatrix(); const inv = pivot.matrix.clone().invert();
+      const lid = (w, l, dy, mat) => {
+        const g = new THREE.PlaneGeometry(1, 1, 10, 8).rotateX(-Math.PI / 2), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const cx = x + p.getX(i) * w, cz = z0 + 0.1 + p.getZ(i) * l; const v = new THREE.Vector3(cx, body.surfY(cx, cz) + dy, cz).applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
+        g.computeVertexNormals(); return add(g, mat, 0, 0, 0, pod);
+      };
+      lid(0.33, 0.19, 0.0015, body.mats.paint);
+      add(new THREE.BoxGeometry(0.31, 0.07, 0.17), black, 0, -0.085, 0.1, pod);
       add(new THREE.BoxGeometry(0.3, 0.012, 0.16), head, 0, -0.112, 0.1, pod);         // óptica (cara de abajo)
       add(new THREE.BoxGeometry(0.31, 0.005, 0.17), lensGlass, 0, -0.118, 0.1, pod);
       lightPods.push(pod); headPos.push([x, y0 + 0.08, z0 + 0.1]);
@@ -91,6 +99,29 @@ export function buildCar(designId = 'kaze', opts = {}) {
       add(new THREE.CircleGeometry(0.08, 24), head, x, y, z - 0.004);
       headPos.push([x, y, z + 0.02]);
     }
+  }
+  // Toma de aire hueca: fondo negro, rejilla de panal metida 3 cm, marco y labio inferior.
+  if (body.intake) {
+    const [iw, y0, y1] = body.intake, ym = (y0 + y1) / 2, zs = sz(0, ym);
+    const box = add(new THREE.BoxGeometry(iw * 2 + 0.02, y1 - y0 + 0.02, 0.2), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9, side: THREE.BackSide }), 0, ym, zs - 0.08);
+    void box;
+    const hc = document.createElement('canvas'); hc.width = 256; hc.height = 64; const hx = hc.getContext('2d');
+    hx.fillStyle = '#000'; hx.fillRect(0, 0, 256, 64); hx.strokeStyle = '#6a6e78'; hx.lineWidth = 2.5;
+    for (let row = 0; row < 6; row++) for (let col = 0; col < 22; col++) { const cx = col * 12 + (row % 2) * 6, cy = row * 11 + 5; hx.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; hx.lineTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6); } hx.closePath(); hx.stroke(); }
+    const ht = new THREE.CanvasTexture(hc); ht.wrapS = ht.wrapT = THREE.RepeatWrapping; ht.repeat.set(iw * 2 / 0.6, (y1 - y0) / 0.15); ht.colorSpace = THREE.SRGBColorSpace;
+    add(new THREE.PlaneGeometry(iw * 2, y1 - y0), new THREE.MeshStandardMaterial({ map: ht, roughness: 0.5, metalness: 0.4 }), 0, ym, zs - 0.03);
+    // Marco: tubo negro sobre el borde del hueco (siguiendo la superficie).
+    const pts = [], r = 0.025;
+    const corner = (cx, cy, a0) => { for (let k = 0; k <= 4; k++) { const a = a0 + k * Math.PI / 8; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; pts.push(new THREE.Vector3(px, py, sz(px, py) + 0.004)); } };
+    corner(iw - r, y1 - r, 0); corner(-iw + r, y1 - r, Math.PI / 2); corner(-iw + r, y0 + r, Math.PI); corner(iw - r, y0 + r, Math.PI * 1.5);
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.011, 6, true), black, 0, 0, 0);
+    // Labio inferior (spoiler delantero) negro.
+    const ly = d.nose.lip[1] + 0.02, shp = new THREE.Shape();
+    const xs = []; for (let k = 0; k <= 20; k++) xs.push(-hw * 0.9 + hw * 1.8 * k / 20);
+    xs.forEach((xx, k) => { const zz = sz(xx, ly + 0.03) + 0.035; k ? shp.lineTo(xx, zz) : shp.moveTo(xx, zz); });
+    shp.lineTo(hw * 0.9, zt - 0.45); shp.lineTo(-hw * 0.9, zt - 0.45); shp.closePath();
+    const lipG = new THREE.ExtrudeGeometry(shp, { depth: 0.018, bevelEnabled: false }).rotateX(Math.PI / 2);
+    add(lipG, new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.55 }), 0, ly, 0);
   }
   for (const [x, y, z] of headPos) {
     const s = new THREE.SpotLight(0xfff1d0, 30, 45, 0.45, 0.5, 1.6);

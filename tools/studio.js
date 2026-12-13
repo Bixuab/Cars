@@ -16,7 +16,14 @@ const day = (q.get('bg') || 'day') === 'day';
 initCarEnv(renderer);
 if (day) {
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; setCarEnv(scene.environment);
+  // Estudio fotográfico: fondo gris oscuro, suelo claro y paneles de luz alargados (revelan la superficie).
+  const st = new THREE.Scene();
+  st.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: 0x2a2c30, side: THREE.BackSide })));
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a8c90 })); fl.position.y = -1.2; st.add(fl);
+  const panel = (w, h, x, y, z, k = 6) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); st.add(m); };
+  panel(14, 1.6, 0, 9, 0); panel(14, 0.8, 0, 8, 3); panel(14, 0.8, 0, 8, -3);
+  panel(10, 1.2, 9, 3, 0, 3); panel(10, 1.2, -9, 3, 0, 3); panel(2, 4, 0, 3, 10, 2); panel(2, 4, 0, 3, -10, 2);
+  scene.environment = pm.fromScene(st, 0.01).texture; setCarEnv(scene.environment); void RoomEnvironment;
   scene.background = new THREE.Color(0xb8bcc4);
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 8, 3); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); scene.add(sun);
